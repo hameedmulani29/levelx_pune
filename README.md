@@ -1,46 +1,68 @@
-# Tezly — groceries in minutes
+# Zuno — Your goals. Your basket. Your budget.
 
-A personal quick-commerce app (10-minute grocery delivery) with an AI shopping assistant.
-It is built from the Blinkit reverse-engineering study in `../blinkit-study/`, but has its own name, design and data.
+A Gen Z-focused, goal-based AI grocery and lifestyle shopping companion built with **Next.js 15 App Router**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **SQLite (`better-sqlite3`)**, **Drizzle ORM**, **SQLite FTS5**, and **LangChain / LangGraph**.
 
-**Stack:** Next.js 15 · TypeScript · Tailwind · Supabase (Postgres + PostGIS + pgvector + Auth) ·
-LangChain + LangGraph · Claude Opus 5.5 · Transformers.js (local embeddings)
+> Working package name in `package.json` is `tezly`. Customer-facing brand is configured via `APP_NAME` in `src/lib/config.ts` (`Zuno`).
 
-## Features
+## Key Features
 
-- **Location → nearest dark store → stock, prices and delivery time** (PostGIS delivery zones)
-- Home feed built from server-defined blocks, category pages, product pages with pack sizes, similar products
-- Search with autosuggest and typo-tolerant matching, plus semantic (vector) search
-- Cart priced by the server: delivery / handling / small-cart / surge fees, tip, donation; quantities capped to stock
-- Store-switch handling: unavailable items are flagged, with replacement suggestions
-- Email-code login, saved addresses, checkout → payment session → mock payment → order
-- Live order tracking (simulated store, rider and timeline), cancellation before packing, reorder
-- **AI (optional, needs an Anthropic key):**
-  - natural-language search ("healthy breakfast under ₹300") — *LangChain*
-  - shopping assistant that searches, plans meals and edits your cart — *LangGraph agent*
-  - order support assistant that files issues and refunds by a fixed rule — *LangGraph agent*
-  - smarter substitutes for out-of-stock items — *LangChain*
+- **Goal-based onboarding (`/onboarding`):** Multi-select from 9 lifestyle goals, optional dietary/allergy preferences, shopping frequency, and budget.
+- **Personalized homepage (`/`):** Greeting, motivational nudge, active goals, remaining budget, due restock reminders, goal-matched recommendations, affordable picks under ₹99, quick meals, recently purchased items, and category rails.
+- **Catalog & FTS5 search (`/s`, `/cn/[slug]/[subId]`, `/p/[id]`):** Haversine dark-store lookup, live stock & prices, SQLite FTS5 BM25 search with LIKE fallback, and client-side sort/filter controls.
+- **Budget tracker (`/budget`):** Deterministic weekly/monthly budget, spent, remaining, % used, category spending breakdown, recent purchases, and savings target.
+- **Smart replenishment (`/restock`):** Tracks purchased items with honest `initial_estimate` / `history` / `user` override cycles, snooze, dismiss, disable, and one-tap add to basket.
+- **AI shopping & support assistant:** Optional Claude-powered LangGraph agents (`ANTHROPIC_API_KEY`) with a deterministic SQLite-grounded fallback when no API key is configured. Never invents products, prices, or inventory.
+- **Secure local auth (`/login`, `/account`):** `scrypt` password hashing, SHA-256 hashed session tokens in SQLite, HttpOnly `SameSite=Lax` cookie sessions.
+- **Atomic checkout & orders (`/checkout`, `/orders`, `/orders/[id]`):** 15-minute payment session, atomic SQLite transaction with stock decrement/restock on cancel, and simulated delivery tracking.
 
-## Quick start
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 15.5 (App Router), React 19, TypeScript (strict) |
+| Styling | Tailwind CSS v4 (centralized tokens in `src/app/globals.css`) |
+| Database | SQLite (`better-sqlite3`), Drizzle ORM, FTS5 |
+| Validation | Zod v4 |
+| AI | `@langchain/anthropic`, `@langchain/core`, `@langchain/langgraph` (optional) |
+| Testing | Vitest v5 |
+
+## Quick Start
 
 ```bash
 npm install
-cp .env.example .env.local      # then fill in your Supabase keys
-# run supabase/migrations/0001→0003 in the Supabase SQL editor
-npm run db:seed
-npm run check:setup
-npm run dev                      # http://localhost:3000
+cp .env.example .env.local     # optional: add ANTHROPIC_API_KEY for Claude agents
+npm run db:seed                # initializes & seeds ./data/zuno.db
+npm run check:setup            # verifies all 22 SQLite tables + FTS5 index
+npm run dev                    # http://localhost:3000
 ```
-
-Full guides:
-- **[docs/SETUP.md](docs/SETUP.md)**: install, run, try the whole flow, deploy, troubleshoot
-- **[docs/DATABASE.md](docs/DATABASE.md)**: Supabase project, keys, migrations, seed, email login, RLS
-- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how it works, LangChain vs LangGraph, what came from the Blinkit study
 
 ## Scripts
 
-`npm run dev` · `npm run build` · `npm test` · `npm run typecheck` · `npm run lint` ·
-`npm run db:seed` · `npm run db:seed:fast` · `npm run check:setup`
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Start Next.js dev server |
+| `npm run build` | Production build |
+| `npm run start` | Start production server |
+| `npm run typecheck` | TypeScript strict check (`tsc --noEmit`) |
+| `npm run lint` | ESLint check |
+| `npm test` | Run Vitest suite |
+| `npm run db:seed` | Seed SQLite catalogue (`--reset` to reseed catalogue) |
+| `npm run check:setup` | Verify SQLite tables, FTS5 index, and AI config |
 
----
-Personal learning project. Brands, prices, stores, riders and payments are simulated.
+## Documentation
+
+- [Product Requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database Schema](docs/DATABASE_SCHEMA.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [AI System](docs/AI_SYSTEM.md)
+- [Design System](docs/DESIGN_SYSTEM.md)
+- [Environment Setup](docs/ENVIRONMENT_SETUP.md)
+- [Security](docs/SECURITY.md)
+- [Testing](docs/TESTING.md)
+- [Deployment](docs/DEPLOYMENT.md)
+
+## Important Notes
+
+- Payments, riders, stores, and delivery ETAs are simulated for demo/MVP use.
+- SQLite requires **persistent disk storage** in production (do not deploy to ephemeral serverless filesystems without migrating to Turso/LibSQL).

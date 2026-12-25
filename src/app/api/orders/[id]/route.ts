@@ -1,11 +1,19 @@
-import { fail, ok } from "@/lib/http";
+import { fail, ok, tooManyRequests } from "@/lib/http";
 import { cancelOrder, getOrder } from "@/lib/orders";
-import { currentUser } from "@/lib/supabase/server";
+import { currentUser } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+function parseId(raw: string): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
-  const order = await getOrder(user.id, Number((await params).id));
+  const id = parseId((await params).id);
+  if (!id) return fail(400, "Invalid order ID");
+  const order = await getOrder(user.id, id);
   return order ? ok(order) : fail(404, "Order not found");
 }
 
@@ -13,6 +21,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
-  const res = await cancelOrder(user.id, Number((await params).id));
-  return res.ok ? ok(res) : fail(409, res.reason === "too_late" ? "Order is already packed and can't be cancelled" : "Order not found");
+  const rl = checkRateLimit(`order-cancel:${user.id}`, 15, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
+  const id = parseId((await params).id);
+  if (!id) return fail(400, "Invalid order ID");
+  const res = await cancelOrder(user.id, id);
+  if (res.ok) return ok(res);
+  return res.reason === "not_found"
+    ? fail(404, "Order not found")
+    : fail(409, "Order is already packed and can't be cancelled");
 }

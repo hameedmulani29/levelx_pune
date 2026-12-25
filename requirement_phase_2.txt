@@ -1,0 +1,272 @@
+================================================================================
+REQUIREMENT PHASE 2 — COMPLETE PROJECT CLEANUP & REPOSITORY OPTIMIZATION REPORT
+Repository: d:\LevelX-PUNE\tezlt-rea-blinkit
+Working Package Name: tezly | Customer-Facing Brand (APP_NAME): Zuno
+Completion Date: 2026-12-24
+================================================================================
+
+SECTION 1 — CLEANUP SUMMARY
+--------------------------------------------------------------------------------
+Phase 2 cleaned all confirmed obsolete, duplicate, and unused artifacts while
+preserving 100% of working application code, existing uncommitted changes, Git
+history, `.env.local` non-Supabase settings, and the live SQLite database
+(`data/zuno.db`, including 1 existing user account & session).
+
+Specifically removed:
+1. Outdated pre-SQLite audit folder `docs2/` (5 superseded markdown files).
+2. Superseded Supabase setup docs `docs/DATABASE.md` and `docs/SETUP.md`.
+3. Legacy `supabase/` migrations directory (zero active references remain).
+4. Unused default Next.js template SVGs in `public/` (5 files).
+5. Unused `dotenv` devDependency (zero imports remaining; lockfile updated).
+6. Obsolete `db:seed:fast` script from `package.json`.
+7. Stale `allowScripts` entries (`onnxruntime-node@1.30.0`, `sharp@0.35.5`,
+   `protobufjs@7.6.6`). Kept `sharp@0.34.5` because `npm ls` confirmed it is
+   a transitive dependency of `next@15.5.4`.
+8. Obsolete Supabase environment variable lines from local `.env.local`
+   (by name only; no secrets exposed).
+
+Added minimal SaaS foundation files:
+- `drizzle.config.ts` (zero-dependency Drizzle Kit config ready for migrations).
+- `.github/workflows/ci.yml` (`typecheck`, `lint`, `test`, `build` with no secrets).
+- `CHANGELOG.md` and consolidated accurate `README.md` + 10 `docs/*.md` files.
+
+Note: No remote Supabase backup or migration was claimed or performed (remote
+Supabase credentials were empty prior to removal).
+
+SECTION 2 — FILES DELETED
+--------------------------------------------------------------------------------
+Folders deleted:
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\docs2\`
+  * `docs2/project-audit.md`
+  * `docs2/current-features.md`
+  * `docs2/architecture.md`
+  * `docs2/technical-debt.md`
+  * `docs2/implementation-roadmap.md`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\supabase\`
+  * `supabase/migrations/0001_schema.sql`
+  * `supabase/migrations/0002_functions.sql`
+  * `supabase/migrations/0003_rls.sql`
+
+Files deleted:
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\public\file.svg`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\public\globe.svg`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\public\next.svg`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\public\vercel.svg`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\public\window.svg`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\docs\DATABASE.md`
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\docs\SETUP.md`
+
+SECTION 3 — FILES RETAINED
+--------------------------------------------------------------------------------
+- `data/zuno.db` (intact: 4 stores, 49 categories, 191 products, 208 variants,
+  790 inventory rows, 1 user, 1 session, 1 user_preferences row, 191 FTS5 rows).
+- `.env.local` (preserved with Supabase keys stripped).
+- `.env.example` (safe placeholder template).
+- `.gitignore` (protects `.env*` except `.env.example`, `/data/`, `*.db*`,
+  `node_modules/`, `.next/`, `/coverage`).
+- `requirement_phase_1.txt` (preserved untouched).
+- `src/app/api/layout/home/route.ts` (retained clean 9-line public server-
+  driven UI block endpoint for external/future mobile clients).
+- All `src/app/`, `src/components/`, `src/lib/`, `scripts/`, and test files.
+- Core config: `next.config.ts`, `tsconfig.json`, `vitest.config.mts`,
+  `eslint.config.mjs`, `postcss.config.mjs`.
+
+SECTION 4 — DEPENDENCY CLEANUP
+--------------------------------------------------------------------------------
+Uninstalled:
+- `dotenv` (devDependency — 1 package removed; `package-lock.json` updated).
+
+Retained runtime dependencies:
+- `@langchain/anthropic`, `@langchain/core`, `@langchain/langgraph`
+- `better-sqlite3`, `drizzle-orm`
+- `next` (`15.5.4`), `react` (`19.1.0`), `react-dom` (`19.1.0`)
+- `server-only`, `zod`
+
+Retained dev dependencies:
+- `@eslint/eslintrc`, `@tailwindcss/postcss`, `@types/better-sqlite3`,
+  `@types/node`, `@types/react`, `@types/react-dom`, `eslint`,
+  `eslint-config-next`, `tailwindcss`, `tsx`, `typescript`, `vitest`
+
+Scripts changed in `package.json`:
+- Removed obsolete `"db:seed:fast": "tsx scripts/seed.ts --no-embeddings"`.
+- Retained: `dev`, `build`, `start`, `lint`, `test`, `typecheck`, `db:seed`,
+  `check:setup`.
+
+`allowScripts` cleaned in `package.json`:
+- Removed: `onnxruntime-node@1.30.0`, `sharp@0.35.5`, `protobufjs@7.6.6`.
+- Retained: `sharp@0.34.5` (confirmed transitive dep of `next@15.5.4`).
+
+Lockfile status: Updated cleanly by `npm uninstall dotenv` (392 packages).
+
+SECTION 5 — ENVIRONMENT CLEANUP
+--------------------------------------------------------------------------------
+Removed from `.env.local` (by name only; no values printed):
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Retained in `.env.local`:
+- `ANTHROPIC_API_KEY` (`<EMPTY>` — deterministic fallback active)
+- `ORDER_SIM_SECONDS` (`<SET>`)
+
+Documented optional vars in `.env.example`:
+- `DATABASE_PATH` (default `./data/zuno.db`)
+- `ANTHROPIC_API_KEY`
+- `AI_MODEL` (commented, default `claude-opus-5-5`)
+- `ORDER_SIM_SECONDS` (default `30`)
+
+`.gitignore` verified to protect `.env*` (except `.env.example`), `/data/`,
+`*.db`, `*.db-wal`, `*.db-shm`, `/node_modules`, `/.next/`, `/coverage`.
+
+SECTION 6 — DOCUMENTATION
+--------------------------------------------------------------------------------
+Updated / Rewritten:
+- `README.md` (accurate Zuno / SQLite quick start, scripts, doc links)
+- `docs/ARCHITECTURE.md` (actual SQLite + Drizzle + FTS5 + auth + AI flow)
+
+Created:
+- `CHANGELOG.md`
+- `docs/PRODUCT_REQUIREMENTS.md`
+- `docs/DATABASE_SCHEMA.md`
+- `docs/API_DOCUMENTATION.md`
+- `docs/AI_SYSTEM.md`
+- `docs/DESIGN_SYSTEM.md`
+- `docs/ENVIRONMENT_SETUP.md`
+- `docs/SECURITY.md`
+- `docs/TESTING.md`
+- `docs/DEPLOYMENT.md`
+
+Deleted / Superseded:
+- `docs2/` (all 5 pre-migration files)
+- `docs/DATABASE.md`
+- `docs/SETUP.md`
+
+Added SaaS Foundation Config:
+- `drizzle.config.ts` (no `drizzle-kit` dependency added yet)
+- `.github/workflows/ci.yml`
+
+SECTION 7 — FINAL PROJECT STRUCTURE
+--------------------------------------------------------------------------------
+tezlt-rea-blinkit/
+├── .github/workflows/ci.yml
+├── data/                        (gitignored; contains live zuno.db)
+├── docs/
+│   ├── AI_SYSTEM.md
+│   ├── API_DOCUMENTATION.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE_SCHEMA.md
+│   ├── DEPLOYMENT.md
+│   ├── DESIGN_SYSTEM.md
+│   ├── ENVIRONMENT_SETUP.md
+│   ├── PRODUCT_REQUIREMENTS.md
+│   ├── SECURITY.md
+│   └── TESTING.md
+├── public/                      (empty; ready for real product assets)
+├── scripts/
+│   ├── catalog-data.ts
+│   ├── check-setup.ts
+│   └── seed.ts
+├── src/
+│   ├── middleware.ts
+│   ├── app/
+│   │   ├── account/, budget/, checkout/, cn/[slug]/[subId]/, login/,
+│   │   │   onboarding/, orders/, orders/[id]/, p/[id]/, restock/, s/
+│   │   ├── api/ (addresses, ai/*, auth/*, budget, cart/price, checkout/*,
+│   │   │         goals, health, layout/home, location, orders/[id],
+│   │   │         replenishment/*, search)
+│   │   ├── error.tsx, not-found.tsx, globals.css, layout.tsx, page.tsx
+│   ├── components/
+│   │   ├── blocks.tsx, cart-drawer.tsx, chat.tsx, footer.tsx, header.tsx,
+│   │   │   location-gate.tsx, location-picker.tsx, product.tsx,
+│   │   │   providers.tsx, sheet.tsx, ui.tsx
+│   └── lib/
+│       ├── ai/ (chains, graph, model, recipe, search, shopping-agent, support-agent)
+│       ├── db/ (index.ts, schema.ts, seed-core.ts)
+│       ├── auth.ts, blocks.ts, budget.ts, catalog.ts, config.ts,
+│       │   goals-config.ts, goals.ts, http.ts, layouts.ts, orders.ts,
+│       │   orderSim.ts, pricing.ts, rate-limit.ts, replenishment.ts, types.ts
+│       └── *.test.ts (5 Vitest suites)
+├── .env.example
+├── .env.local                   (gitignored)
+├── .gitignore
+├── CHANGELOG.md
+├── drizzle.config.ts
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json / package-lock.json
+├── postcss.config.mjs
+├── README.md
+├── requirement_phase_1.txt
+├── requirement_phase_2.txt
+├── tsconfig.json
+└── vitest.config.mts
+
+SECTION 8 — FUNCTIONALITY PRESERVATION
+--------------------------------------------------------------------------------
+All existing product features remain intact:
+- Auth (scrypt passwords, hashed SQLite sessions, HttpOnly cookie)
+- Goal-based onboarding & preferences (`/onboarding`)
+- Personalized homepage (`/`) & catalog/FTS5 search (`/s`, `/cn`, `/p`)
+- Cart drawer, server-side pricing, substitute suggestions
+- Checkout, atomic SQLite order placement, tracking, cancel-before-packing
+- Budget tracking (`/budget`) & purchase history
+- Smart replenishment reminders (`/restock`)
+- AI shopping & support agents (with deterministic SQLite fallback)
+- `in_app_notifications` schema & helper (preserved for future UI wiring)
+
+Zero functionality was broken or replaced with mockups.
+
+SECTION 9 — REMAINING TECHNICAL DEBT
+--------------------------------------------------------------------------------
+- `in_app_notifications` table lacks API route & header bell UI.
+- `ai_conversations` / `ai_messages` lack `GET /api/ai/history` reload UI.
+- `/budget` editor lacks per-category budget inputs (backend already supports).
+- No strict `Origin` CSRF check middleware on cookie-auth mutating routes.
+- Rate limiter is in-memory (single-process only).
+- `order_events` has no DB unique constraint on `(order_id, status)`.
+- No formal `drizzle/` generated migrations yet (`drizzle-kit` not installed).
+- No password reset / email verification flow; no profile/address edit UI.
+- Product images use emoji placeholders (`public/` is currently empty).
+- `npm` reports 5 audit vulnerabilities (1 low, 2 high, 2 critical) and blocked
+  install scripts for `better-sqlite3@13.2.0` / `esbuild@0.28.2`.
+
+SECTION 10 — TEST RESULTS (2026-12-24)
+--------------------------------------------------------------------------------
+- `npm run check:setup`: PASS — 22 SQLite tables verified, 191 FTS5 rows,
+  existing user & session preserved (`users: 1`, `sessions: 1`).
+- `npm run typecheck`: PASS — 0 errors (after removing unused `drizzle-kit`
+  type import from `drizzle.config.ts`).
+- `npm run lint`: PASS — 0 errors, 0 warnings.
+- `npm run test`: PASS — 5 test files, 19 tests passed:
+  * `src/lib/pricing.test.ts` (8 tests)
+  * `src/lib/orderSim.test.ts` (3 tests)
+  * `src/lib/ai/graph.test.ts` (1 test)
+  * `src/lib/zuno.test.ts` (4 tests)
+  * `src/lib/ai/recipe.test.ts` (3 tests)
+- `npm run build`: PASS — 30/30 routes compiled in 15.3s.
+- Browser visual QA: NOT PERFORMED (Chrome remote debugging unavailable).
+
+SECTION 11 — FILES REQUIRING USER DECISION
+--------------------------------------------------------------------------------
+1. `package.json` `"name": "tezly"` — keep or rename to `"zuno"`.
+2. Target persistent hosting platform for SQLite (Railway, Fly.io, Render Disk,
+   VPS/Docker) vs Turso/LibSQL for serverless.
+3. Whether to add `LICENSE` / `CONTRIBUTING.md` (not created without license
+   choice).
+4. Whether to keep `src/app/api/layout/home/route.ts` for future mobile apps.
+5. Whether to commit the current clean working tree to Git.
+
+SECTION 12 — NEXT PRIORITIES
+--------------------------------------------------------------------------------
+1. Commit the cleaned repository state to Git (excluding `data/` and `.env.local`).
+2. Perform live Chrome visual QA across desktop, tablet, and mobile viewports.
+3. Wire up remaining partial features: `GET /api/ai/history`, category budget
+   inputs on `/budget`, and `/api/notifications` + header bell badge.
+4. Add `Origin` CSRF validation, `UNIQUE(order_id, status)` on `order_events`,
+   and triage `npm audit` findings.
+5. Configure persistent-volume deployment (`DATABASE_PATH`) and automated
+   SQLite backups (plus real product imagery if available).
+
+================================================================================
+END OF REQUIREMENT PHASE 2 REPORT
+================================================================================

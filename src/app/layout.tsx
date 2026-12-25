@@ -1,39 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import { CartDrawer } from "@/components/cart-drawer";
-import { ShoppingAssistant } from "@/components/chat";
-import { Header } from "@/components/header";
-import { LocationPicker } from "@/components/location-picker";
+import { Manrope } from "next/font/google";
+import { AppShell } from "@/components/app-shell";
 import { Providers } from "@/components/providers";
 import { aiEnabled } from "@/lib/ai/model";
+import { currentUser } from "@/lib/auth";
 import { getLocation } from "@/lib/catalog";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
-import { currentUser } from "@/lib/supabase/server";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: `${APP_NAME} — ${APP_TAGLINE}`,
-  description: "Groceries and essentials delivered in minutes, with an AI shopping assistant.",
+  description: "Gen Z goal-based AI grocery and lifestyle companion. Set goals, manage your budget, shop smarter, and restock on time.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f9d76" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#245c3a" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [location, user] = await Promise.all([getLocation(), currentUser().catch(() => null)]);
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-screen font-sans antialiased">
+    <html lang="en" className={manrope.variable}>
+      <body className="flex min-h-screen flex-col font-sans antialiased">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <Providers initialLocation={location} aiEnabled={aiEnabled()} userEmail={user?.email ?? null}>
-          <Header />
-          <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
-          <footer className="mx-auto max-w-7xl px-4 pb-24 pt-10 text-xs text-zinc-500">
-            {APP_NAME} is a personal learning project. Prices, stores and deliveries are simulated.
-          </footer>
-          <CartDrawer />
-          <LocationPicker />
-          <ShoppingAssistant />
+          <AppShell>{children}</AppShell>
         </Providers>
       </body>
     </html>

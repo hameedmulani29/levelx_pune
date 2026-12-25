@@ -1,20 +1,20 @@
 import { aiEnabled, AI_MODEL } from "@/lib/ai/model";
-import { ok } from "@/lib/http";
-import { supabaseServer } from "@/lib/supabase/server";
+import { getHealthStats } from "@/lib/catalog";
+import { fail, ok } from "@/lib/http";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const result: Record<string, unknown> = { ai: aiEnabled() ? { enabled: true, model: AI_MODEL } : { enabled: false } };
+  const ai = aiEnabled()
+    ? { enabled: true, model: AI_MODEL }
+    : { enabled: false, mode: "deterministic_fallback" };
+
   try {
-    const sb = await supabaseServer();
-    const [stores, products, embedded] = await Promise.all([
-      sb.from("stores").select("id", { count: "exact", head: true }),
-      sb.from("products").select("id", { count: "exact", head: true }),
-      sb.from("products").select("id", { count: "exact", head: true }).not("embedding", "is", null),
-    ]);
-    const error = stores.error ?? products.error;
-    result.database = error ? { ok: false, error: error.message } : { ok: true, stores: stores.count, products: products.count, withEmbeddings: embedded.count };
+    const db = await getHealthStats();
+    return ok({ ok: true, status: "healthy", ai, database: db });
   } catch (e) {
-    result.database = { ok: false, error: (e as Error).message };
+    console.error("Health check database error:", (e as Error).message);
+    return fail(503, "database_unavailable", { ok: false, status: "unhealthy", ai });
   }
-  return ok(result);
 }

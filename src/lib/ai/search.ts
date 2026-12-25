@@ -1,30 +1,33 @@
 import "server-only";
-import { cardsForProducts, keywordSearch } from "../catalog";
-import { embed, toPgVector } from "../embeddings";
-import { supabaseServer } from "../supabase/server";
+import { eq } from "drizzle-orm";
+import { keywordSearch } from "../catalog";
+import { getDb, schema } from "../db";
 import type { ProductCard } from "../types";
-import { aiEnabled } from "./model";
 import { parseShoppingQuery, pickSubstitutes } from "./chains";
+import { aiEnabled } from "./model";
 
+/**
+ * SQLite FTS5 catalog search (replaces pgvector + Supabase hybrid RPC for MVP).
+ * Zero vector infrastructure overhead; always returns real in-store rows.
+ */
 export async function hybridSearch(storeId: number, term: string, limit = 12): Promise<ProductCard[]> {
-  const sb = await supabaseServer();
-  const kwP = sb.rpc("search_products", { p_store: storeId, p_query: term, p_limit: limit * 2, p_offset: 0 });
-  let vecIds: number[] = [];
-  try {
-    const [v] = await embed([term]);
-    const { data } = await sb.rpc("match_products", { p_store: storeId, p_embedding: toPgVector(v), p_limit: limit * 2 });
-    vecIds = ((data ?? []) as { product_id: number; similarity: number }[]).filter((r) => r.similarity > 0.3).map((r) => r.product_id);
-  } catch (e) {
-    console.warn("embedding search unavailable:", (e as Error).message);
+  const { cards } = await keywordSearch(storeId, term, 0, limit);
+  if (cards.length > 0) return cards;
+  // Split multi-word query and match any word with FTS5
+  const words = term
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 3)
+    .slice(0, 4);
+  const seen = new Map<number, ProductCard>();
+  for (const w of words) {
+    const res = await keywordSearch(storeId, w, 0, Math.ceil(limit / 2));
+    for (const c of res.cards) {
+      if (!seen.has(c.productId)) seen.set(c.productId, c);
+    }
+    if (seen.size >= limit) break;
   }
-  const kwIds = (((await kwP).data ?? []) as { product_id: number }[]).map((r) => r.product_id);
-
-  const score = new Map<number, number>();
-  const add = (ids: number[], weight: number) => ids.forEach((id, rank) => score.set(id, (score.get(id) ?? 0) + weight / (60 + rank)));
-  add(kwIds, 1.2); // exact keyword hits count a bit more
-  add(vecIds, 1);
-  const ids = [...score.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id).slice(0, limit);
-  return cardsForProducts(storeId, ids);
+  return [...seen.values()].slice(0, limit);
 }
 
 export interface AiSearchResult {
@@ -54,25 +57,41 @@ export async function aiSearch(storeId: number, query: string): Promise<AiSearch
     );
     return { mode: "ai", answer: parsed.answer, groups: groups.filter((g) => g.products.length > 0) };
   } catch (e) {
-    console.error("AI search failed, falling back to keyword search:", e);
+    console.error("AI search failed, falling back to FTS5 search:", e);
     return { mode: "keyword", answer: null, groups: [{ term: query, products: await hybridSearch(storeId, query, 24) }] };
   }
 }
 
 export async function findSubstitutes(storeId: number, variantId: number) {
-  const sb = await supabaseServer();
-  const { data: v } = await sb.from("variants").select("id,unit_label,products(id,name,brand,category_id)").eq("id", variantId).single();
-  if (!v) return [];
-  const p = v.products as unknown as { id: number; name: string; brand: string; category_id: number };
-  const candidates = (await hybridSearch(storeId, p.name, 12)).filter((c) => c.productId !== p.id && c.stock > 0);
+  const db = getDb();
+  const row = db
+    .select({
+      variantId: schema.variants.id,
+      unitLabel: schema.variants.unitLabel,
+      productId: schema.products.id,
+      name: schema.products.name,
+      brand: schema.products.brand,
+      categoryId: schema.products.categoryId,
+    })
+    .from(schema.variants)
+    .innerJoin(schema.products, eq(schema.variants.productId, schema.products.id))
+    .where(eq(schema.variants.id, variantId))
+    .get();
+  if (!row) return [];
+
+  const candidates = (await hybridSearch(storeId, row.name, 12)).filter((c) => c.productId !== row.productId && c.stock > 0);
   if (candidates.length === 0) return [];
-  if (!aiEnabled()) return candidates.slice(0, 3).map((c) => ({ card: c, reason: c.categoryId === p.category_id ? "Similar item" : "You may like" }));
+  if (!aiEnabled()) {
+    return candidates.slice(0, 3).map((c) => ({
+      card: c,
+      reason: c.categoryId === row.categoryId ? "Same category · in stock" : "Similar alternative",
+    }));
+  }
   try {
-    const picks = await pickSubstitutes(`${p.name} (${p.brand}, ${v.unit_label})`, candidates);
+    const picks = await pickSubstitutes(`${row.name} (${row.brand}, ${row.unitLabel})`, candidates);
     const byId = new Map(candidates.map((c) => [c.variantId, c]));
     return picks.map((pk) => ({ card: byId.get(pk.variant_id)!, reason: pk.reason }));
   } catch {
-    return candidates.slice(0, 3).map((c) => ({ card: c, reason: "Similar item" }));
+    return candidates.slice(0, 3).map((c) => ({ card: c, reason: "Similar alternative" }));
   }
 }
-

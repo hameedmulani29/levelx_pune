@@ -1,5 +1,4 @@
 import "server-only";
-import { aiEnabled } from "./ai/model";
 import type { Block, Layout } from "./blocks";
 import { getCategories, railProducts } from "./catalog";
 
@@ -21,16 +20,18 @@ export async function homeLayout(storeId: number, etaMinutes: number | null): Pr
       },
     },
   ];
-  if (aiEnabled()) {
-    blocks.push({
-      type: "ai_promo",
-      id: "ai",
-      data: {
-        title: "Just tell us what you need",
-        examples: ["Ingredients for paneer butter masala for 4", "Healthy breakfast under ₹300", "Party snacks for 10 people"],
-      },
-    });
-  }
+  blocks.push({
+    type: "ai_promo",
+    id: "ai",
+    data: {
+      title: "Shop Smarter. Live Better.",
+      examples: [
+        "I have ₹500. Suggest groceries for 3 days",
+        "Build muscle on a student budget",
+        "Ingredients for paneer butter masala for 4",
+      ],
+    },
+  });
   blocks.push({
     type: "category_grid",
     id: "cats",

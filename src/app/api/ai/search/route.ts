@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { aiSearch } from "@/lib/ai/search";
 import { getLocation } from "@/lib/catalog";
-import { fail, ok, parseBody } from "@/lib/http";
+import { fail, ok, parseBody, tooManyRequests } from "@/lib/http";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(`ai-search:${getClientIp(req)}`, 40, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
   const [body, err] = await parseBody(req, z.object({ q: z.string().min(1).max(300) }));
   if (err) return err;
   const loc = await getLocation();

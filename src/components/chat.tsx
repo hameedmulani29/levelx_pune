@@ -1,131 +1,435 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import type { CartLine } from "@/lib/types";
-import { useApp, useCart } from "./providers";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@/lib/config";
+import type { CartLine, ProductCard } from "@/lib/types";
+import { Icon } from "./icons";
+import { ProductVisual } from "./product-visual";
+import { rupees, useApp, useCart } from "./providers";
 import { Sheet } from "./sheet";
 
-interface Turn {
+export interface ChatProduct extends ProductCard {
+  snapshotPrice?: number;
+  priceChanged?: boolean;
+  unavailable?: boolean;
+  reason?: string;
+}
+
+export interface ToolExecutionView {
+  name: string;
+  status: "ok" | "error";
+  summary?: string;
+  at: string;
+}
+
+export interface Turn {
+  id?: number;
   role: "user" | "assistant";
   content: string;
+  createdAt?: string;
+  products?: ChatProduct[];
+  toolsUsed?: string[];
+  toolExecutions?: ToolExecutionView[];
+  mode?: "llm" | "deterministic_fallback";
+  error?: boolean;
+}
+
+export interface ChatResponse {
+  reply: string;
+  products?: ChatProduct[];
+  toolsUsed?: string[];
+  toolExecutions?: ToolExecutionView[];
+  mode?: "llm" | "deterministic_fallback";
+  conversationId?: string | null;
+  title?: string | null;
 }
 
 export function ChatBox({
   intro,
   suggestions,
+  initialPrompt,
+  initialTurns,
+  conversationKey,
+  onClear,
+  onInitialPromptConsumed,
   send,
 }: {
   intro: string;
   suggestions: string[];
-  send: (history: Turn[]) => Promise<string>;
+  initialPrompt?: string | null;
+  initialTurns?: Turn[];
+  conversationKey?: string;
+  onClear?: () => void | Promise<void>;
+  onInitialPromptConsumed?: () => void;
+  send: (history: { role: "user" | "assistant"; content: string }[]) => Promise<string | ChatResponse>;
 }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(initialTurns ?? []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastAutoPromptRef = useRef<string | null>(null);
+  const lastKeyRef = useRef<string | undefined>(conversationKey);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [turns, busy]);
-
-  async function submit(text: string) {
-    if (!text.trim() || busy) return;
-    const history: Turn[] = [...turns, { role: "user", content: text.trim() }];
-    setTurns(history);
-    setInput("");
-    setBusy(true);
-    try {
-      const reply = await send(history);
-      setTurns([...history, { role: "assistant", content: reply }]);
-    } catch (e) {
-      setTurns([...history, { role: "assistant", content: `⚠️ ${(e as Error).message}` }]);
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    if (conversationKey !== lastKeyRef.current) {
+      lastKeyRef.current = conversationKey;
+      setTurns(initialTurns ?? []);
+      lastAutoPromptRef.current = null;
+      return;
     }
-  }
+    if (initialTurns && initialTurns.length > 0 && turns.length === 0) {
+      setTurns(initialTurns);
+    }
+  }, [conversationKey, initialTurns, turns.length]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns, busy]);
+
+  const submit = useCallback(
+    async (text: string) => {
+      const clean = text.trim();
+      if (!clean || busy) return;
+      const nextTurns: Turn[] = [...turns, { role: "user", content: clean }];
+      setTurns(nextTurns);
+      setInput("");
+      setBusy(true);
+      try {
+        const res = await send(nextTurns.map(({ role, content }) => ({ role, content })));
+        if (typeof res === "string") {
+          setTurns([...nextTurns, { role: "assistant", content: res }]);
+        } else {
+          setTurns([
+            ...nextTurns,
+            {
+              role: "assistant",
+              content: res.reply,
+              createdAt: new Date().toISOString(),
+              products: res.products,
+              toolsUsed: res.toolsUsed,
+              toolExecutions: res.toolExecutions,
+              mode: res.mode,
+            },
+          ]);
+        }
+      } catch (e) {
+        setTurns([
+          ...nextTurns,
+          { role: "assistant", content: (e as Error).message || "Something went wrong. Please try again.", error: true },
+        ]);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, send, turns],
+  );
+
+  useEffect(() => {
+    if (!initialPrompt || lastAutoPromptRef.current === initialPrompt) return;
+    lastAutoPromptRef.current = initialPrompt;
+    onInitialPromptConsumed?.();
+    submit(initialPrompt);
+  }, [initialPrompt, onInitialPromptConsumed, submit]);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        <Bubble role="assistant">{intro}</Bubble>
+    <div className="flex h-full flex-col bg-canvas">
+      <div ref={listRef} className="flex-1 space-y-3.5 overflow-y-auto p-4" aria-live="polite" aria-relevant="additions">
+        <AssistantBubble content={intro} />
+
         {turns.length === 0 && (
-          <div className="flex flex-wrap gap-2">
-            {suggestions.map((s) => (
-              <button key={s} onClick={() => submit(s)} className="rounded-full border border-violet-200 bg-white px-3 py-1.5 text-left text-sm text-violet-800 hover:bg-violet-50">
-                {s}
-              </button>
+          <div className="space-y-2 pt-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-lavender-700">Suggested prompts</p>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => submit(s)}
+                  className="min-h-9 rounded-full border border-lavender-200 bg-white px-3.5 py-1.5 text-left text-[12px] font-semibold text-lavender-700 transition duration-150 hover:border-lavender hover:bg-lavender-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {turns.map((t, i) =>
+          t.role === "user" ? (
+            <div key={i} className="flex justify-end">
+              <p className="max-w-[82%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-lavender px-3.5 py-2.5 text-[14px] font-semibold leading-5 text-ink shadow-xs">
+                {t.content}
+              </p>
+            </div>
+          ) : (
+            <AssistantBubble
+              key={t.id ?? i}
+              content={t.content}
+              products={t.products}
+              toolsUsed={t.toolsUsed}
+              toolExecutions={t.toolExecutions}
+              mode={t.mode}
+              createdAt={t.createdAt}
+              error={t.error}
+            />
+          ),
+        )}
+
+        {busy && (
+          <div className="flex items-start gap-2" role="status">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-lavender-200 bg-lavender-50 text-lavender-700">
+              <Icon name="sparkles" className="h-3.5 w-3.5" />
+            </span>
+            <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-lavender-200 bg-white px-4 py-3 text-[12px] text-ink-muted shadow-xs">
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lavender [animation-delay:-0.2s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lavender [animation-delay:-0.1s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-lavender" />
+              <span className="ml-1 font-medium">Checking live store catalog…</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-line bg-white p-3">
+        {turns.length > 0 && (
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={async () => {
+                setTurns([]);
+                lastAutoPromptRef.current = null;
+                await onClear?.();
+              }}
+              className="min-h-7 rounded-lg px-2 text-[11px] font-bold text-ink-muted transition hover:bg-surface-sunk hover:text-ink"
+            >
+              New conversation
+            </button>
+          </div>
+        )}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(input);
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask for groceries, recipes, or a budget list…"
+            className="h-12 flex-1 rounded-xl border border-line bg-surface-sunk px-3.5 text-[14px] text-ink placeholder:text-ink-subtle outline-none transition duration-150 focus:border-lavender focus:bg-white focus:ring-2 focus:ring-lavender/20"
+            aria-label="Message"
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            className="h-12 shrink-0 rounded-xl bg-lavender px-5 text-[14px] font-bold text-ink shadow-xs transition duration-150 hover:brightness-95 disabled:opacity-45"
+          >
+            Send
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function AssistantBubble({
+  content,
+  products,
+  toolsUsed,
+  toolExecutions,
+  mode,
+  createdAt,
+  error,
+}: {
+  content: string;
+  products?: ChatProduct[];
+  toolsUsed?: string[];
+  toolExecutions?: ToolExecutionView[];
+  mode?: "llm" | "deterministic_fallback";
+  createdAt?: string;
+  error?: boolean;
+}) {
+  const chips: ToolExecutionView[] = toolExecutions?.length
+    ? toolExecutions
+    : (toolsUsed ?? []).map((name) => ({ name, status: "ok" as const, at: "" }));
+
+  return (
+    <div className="flex items-start gap-2">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+          error ? "border-danger-200 bg-danger-50 text-danger" : "border-lavender-200 bg-lavender-50 text-lavender-700"
+        }`}
+        aria-hidden
+      >
+        <Icon name={error ? "alert" : "sparkles"} className="h-3.5 w-3.5" />
+      </span>
+      <div className="min-w-0 max-w-[85%] space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`text-[10px] font-bold uppercase tracking-wider ${error ? "text-danger" : "text-lavender-700"}`}>
+            {error ? "Notice" : `${APP_NAME} AI`}
+          </span>
+          {mode === "deterministic_fallback" && (
+            <span className="rounded-full border border-line bg-surface-sunk px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
+              Deterministic
+            </span>
+          )}
+          {chips.map((tool, idx) => (
+            <span
+              key={`${tool.name}-${idx}`}
+              title={tool.summary}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                tool.status === "error"
+                  ? "border-danger-200 bg-danger-50 text-danger"
+                  : "border-lavender-200 bg-lavender-50 text-lavender-700"
+              }`}
+            >
+              <Icon name={tool.status === "error" ? "alert" : "check"} className="h-2.5 w-2.5" />
+              {tool.name}
+            </span>
+          ))}
+          {createdAt && (
+            <span className="text-[10px] text-ink-subtle">
+              {new Date(createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
+        </div>
+        <p
+          role={error ? "alert" : undefined}
+          className={`whitespace-pre-wrap rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[14px] leading-5 shadow-xs ${
+            error
+              ? "border border-danger-200 bg-danger-50 text-danger"
+              : "border border-line bg-white text-ink"
+          }`}
+        >
+          {content}
+        </p>
+        {products && products.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-forest">
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" />
+              Revalidated against live store catalog · tap ADD to confirm
+            </p>
+            {products.map((p) => (
+              <ChatProductCard key={p.variantId} card={p} />
             ))}
           </div>
         )}
-        {turns.map((t, i) => (
-          <Bubble key={i} role={t.role}>
-            {t.content}
-          </Bubble>
-        ))}
-        {busy && <Bubble role="assistant">Thinking…</Bubble>}
-        <div ref={endRef} />
       </div>
-      <form
-        className="flex gap-2 border-t border-zinc-200 bg-white p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(input);
-        }}
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message…"
-          className="h-11 flex-1 rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500"
-          aria-label="Message"
-        />
-        <button disabled={busy || !input.trim()} className="rounded-lg bg-violet-600 px-4 font-semibold text-white disabled:opacity-50">
-          Send
-        </button>
-      </form>
     </div>
   );
 }
 
-function Bubble({ role, children }: { role: Turn["role"]; children: React.ReactNode }) {
+function ChatProductCard({ card }: { card: ChatProduct }) {
+  const { qtyOf, setQty } = useCart();
+  const qty = qtyOf(card.variantId);
+  const limit = Math.min(card.stock, card.maxPerOrder);
+  const isOut = Boolean(card.unavailable || card.stock <= 0);
+
   return (
-    <div className={`flex ${role === "user" ? "justify-end" : "justify-start"}`}>
-      <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm ${role === "user" ? "bg-violet-600 text-white" : "bg-white text-zinc-800 shadow-sm"}`}>{children}</p>
+    <div className={`flex items-center gap-2.5 rounded-xl border border-line bg-white p-2.5 shadow-xs ${isOut ? "opacity-75" : ""}`}>
+      <ProductVisual name={card.name} emoji={card.emoji} size="sm" dimmed={isOut} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-bold text-ink">{card.name}</p>
+        <p className="text-[11px] text-ink-muted">
+          {card.unit} · <b className="tabular-nums text-deep">{rupees(card.price)}</b>
+          {card.priceChanged && card.snapshotPrice != null && (
+            <span className="ml-1.5 text-[10px] text-sun-700">
+              (was {rupees(card.snapshotPrice)})
+            </span>
+          )}
+        </p>
+      </div>
+      {isOut ? (
+        <span className="shrink-0 rounded-md bg-surface-sunk px-2 py-1 text-[10px] font-semibold text-ink-muted">
+          Unavailable
+        </span>
+      ) : qty === 0 ? (
+        <button
+          type="button"
+          onClick={() => setQty(card, 1)}
+          className="h-8 shrink-0 rounded-lg border border-forest bg-mint px-3 text-[11px] font-extrabold text-deep transition hover:bg-forest hover:text-white"
+        >
+          ADD
+        </button>
+      ) : (
+        <div className="flex h-8 shrink-0 items-center rounded-lg bg-forest px-1 text-[11px] font-extrabold text-white">
+          <button type="button" className="flex h-full items-center px-2" onClick={() => setQty(card, qty - 1)} aria-label={`Remove one ${card.name}`}>
+            −
+          </button>
+          <span className="min-w-3.5 text-center tabular-nums">{qty}</span>
+          <button
+            type="button"
+            className="flex h-full items-center px-2 disabled:opacity-40"
+            disabled={qty >= limit}
+            onClick={() => setQty(card, qty + 1)}
+            aria-label={`Add one ${card.name}`}
+          >
+            +
+          </button>
+        </div>
+      )}
     </div>
   );
 }
+
+export const DEFAULT_SUGGESTIONS = [
+  "I have ₹500. Plan groceries for three days.",
+  "Help me shop for my muscle-building goal.",
+  "Suggest affordable everyday snacks.",
+  "Find cheaper alternatives to my usual products.",
+  "What can I prepare using my recent purchases?",
+  "Create a weekly shopping list.",
+  "Help me stay within my monthly budget.",
+];
 
 export function ShoppingAssistant() {
-  const { aiEnabled, panel, openPanel, location } = useApp();
+  const { aiEnabled, panel, openPanel, location, pendingPrompt, setPendingPrompt } = useApp();
   const cart = useCart();
   const router = useRouter();
-  if (!aiEnabled) return null;
 
-  async function send(history: Turn[]) {
+  async function send(history: { role: "user" | "assistant"; content: string }[]): Promise<ChatResponse> {
     if (!location?.storeId) {
       openPanel("location");
-      throw new Error("Please set your delivery location first.");
+      throw new Error("Please choose your delivery location first so I can check live stock.");
     }
+
     const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages: history, cart: cart.items.map(({ variantId, qty }) => ({ variantId, qty })) }),
+      body: JSON.stringify({
+        messages: history,
+        cart: cart.items.map(({ variantId, qty }) => ({ variantId, qty })),
+      }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? "Assistant unavailable");
+    if (!res.ok) throw new Error(data.error ?? "Assistant is temporarily unavailable.");
     await applyCart(data.cart as CartLine[]);
     if (data.uiActions?.some((a: { type: string }) => a.type === "open_checkout")) {
       openPanel(null);
       router.push("/checkout");
     }
-    return data.reply as string;
+    return {
+      reply: data.reply as string,
+      products: Array.isArray(data.products) ? (data.products as ProductCard[]) : undefined,
+      toolsUsed: Array.isArray(data.toolsUsed) ? (data.toolsUsed as string[]) : undefined,
+    };
   }
 
-  /** The agent returns the new cart; fetch names/prices for new lines so the header stays accurate. */
   async function applyCart(lines: CartLine[]) {
-    const res = await fetch("/api/cart/price", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines }) });
+    const res = await fetch("/api/cart/price", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lines, tip: cart.tip, donate: cart.donate }),
+    });
     if (!res.ok) return cart.replaceLines(lines);
     const priced = await res.json();
     const known = new Map<number, { name: string; price: number; emoji: string; unit: string }>(
-      priced.bill.lines.map((l: { variantId: number; name: string; unitPrice: number; emoji: string; unit: string }) => [l.variantId, { name: l.name, price: l.unitPrice, emoji: l.emoji, unit: l.unit }]),
+      priced.bill.lines.map((l: { variantId: number; name: string; unitPrice: number; emoji: string; unit: string }) => [
+        l.variantId,
+        { name: l.name, price: l.unitPrice, emoji: l.emoji, unit: l.unit },
+      ]),
     );
     cart.replaceLines(lines, known);
   }
@@ -134,16 +438,26 @@ export function ShoppingAssistant() {
     <>
       {panel !== "chat" && (
         <button
+          type="button"
           onClick={() => openPanel("chat")}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-violet-600 px-5 py-3 font-semibold text-white shadow-lg hover:bg-violet-700"
+          className="fixed bottom-5 right-5 z-40 hidden h-12 items-center gap-2 rounded-full border border-lavender-200 bg-lavender px-5 text-[14px] font-extrabold text-ink shadow-[var(--shadow-floating)] transition duration-150 hover:brightness-95 active:scale-95 md:flex"
+          aria-label={`Open ${APP_NAME} AI Assistant`}
         >
-          ✨ Ask Tezly
+          <Icon name="sparkles" className="h-4 w-4" />
+          <span>Ask {APP_NAME} AI</span>
         </button>
       )}
-      <Sheet open={panel === "chat"} onClose={() => openPanel(null)} title="✨ Tezly Assistant">
+      <Sheet
+        open={panel === "chat"}
+        onClose={() => openPanel(null)}
+        title={`${APP_NAME} AI Assistant`}
+        subtitle={aiEnabled ? "Goal & budget-aware shopping companion" : "Deterministic catalog fallback (no API key)"}
+      >
         <ChatBox
-          intro="Hi! Tell me what you need — a list, a recipe, or a budget — and I'll build your cart from your nearest store."
-          suggestions={["Ingredients for paneer butter masala for 4", "Healthy breakfast under ₹300", "Party snacks and drinks for 10", "What's in my cart?"]}
+          intro="Hey! I'm your Zuno shopping assistant. I can help you plan groceries, discover products, stay within your budget and make smarter everyday shopping decisions."
+          suggestions={DEFAULT_SUGGESTIONS}
+          initialPrompt={pendingPrompt}
+          onInitialPromptConsumed={() => setPendingPrompt(null)}
           send={send}
         />
       </Sheet>

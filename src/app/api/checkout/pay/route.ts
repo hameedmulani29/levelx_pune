@@ -1,12 +1,15 @@
 import { z } from "zod";
-import { fail, ok, parseBody } from "@/lib/http";
+import { fail, ok, parseBody, tooManyRequests } from "@/lib/http";
 import { CheckoutError, payAndPlaceOrder } from "@/lib/orders";
-import { currentUser } from "@/lib/supabase/server";
+import { currentUser } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 /** Mock payment. `outcome: "fail"` lets you test the failure screen. */
 export async function POST(req: Request) {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
+  const rl = checkRateLimit(`checkout-pay:${user.id}`, 15, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
   const [body, err] = await parseBody(
     req,
     z.object({ sessionId: z.string().uuid(), method: z.enum(["UPI", "Card", "Netbanking", "Cash"]), outcome: z.enum(["success", "fail"]).default("success") }),

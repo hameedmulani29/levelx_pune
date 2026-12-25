@@ -1,0 +1,747 @@
+================================================================================
+REQUIREMENT PHASE 1 — COMPLETE PROJECT AUDIT, CLEANUP, SAAS FOUNDATION &
+PRODUCT REQUIREMENTS REPORT
+Repository: d:\LevelX-PUNE\tezlt-rea-blinkit
+Working Package Name: tezly | Current Customer-Facing Brand (APP_NAME): Zuno
+Audit Date: 2026-12-24
+Prepared For: Phase 1 Review & Planning (Source of Truth for Next Phase)
+================================================================================
+
+NOTE ON ACCURACY:
+- Every statement below is grounded in live inspection of the repository on
+  2026-12-24. No secret values are included anywhere in this file.
+- Status tags used:
+  [IMPLEMENTED]            Code exists and passes static checks/unit tests.
+  [PARTIAL]                Core code exists, but gaps remain.
+  [NOT IMPLEMENTED]        Not built yet.
+  [UNVERIFIED]             Cannot be verified without live browser/external keys.
+  [REQUIRES USER DECISION] Needs explicit approval before changing.
+
+================================================================================
+SECTION 1 — PROJECT OVERVIEW
+================================================================================
+
+1.1 What the Application Currently Does
+- The repository (`tezlt-rea-blinkit`) is a Next.js 15 App Router full-stack
+  quick-commerce grocery web application originally modeled on Blinkit's
+  architecture (location -> nearest dark store -> live stock & server pricing ->
+  cart -> payment session -> simulated order tracking -> AI shopping/support).
+- Over prior development iterations, the codebase has ALREADY been migrated
+  from Supabase Postgres/Auth/PostGIS/pgvector to:
+  * SQLite (`better-sqlite3` + `drizzle-orm` + SQLite FTS5)
+  * Local password authentication (`crypto.scryptSync` + SHA-256 hashed
+    HttpOnly cookie sessions)
+  * Goal-based onboarding, user dietary/allergy preferences, weekly/monthly
+    grocery budget tracking, smart replenishment/restock reminders, and a
+    deterministic fallback AI assistant.
+- Customer-facing branding in `src/lib/config.ts` is currently set to `Zuno`
+  ("Your goals. Your basket. Your budget."), while `package.json` (`"name":
+  "tezly"`), `README.md`, `docs/`, and `docs2/` still reference `Tezly`.
+
+1.2 What It Is Supposed to Become
+- A Gen Z-focused, Goal-Based AI Shopping and Lifestyle Companion positioned as:
+  "Your goals. Your basket. Your budget."
+- Core product loop:
+  Choose goals -> Set budget & preferences -> Receive personalized,
+  catalog-grounded recommendations -> Shop -> Track consumption -> Receive
+  smart in-app restock reminders.
+
+1.3 Current State of the Application
+- Local SQLite database (`data/zuno.db`) exists and was previously seeded
+  (4 stores, 49 categories, 191 products, 208 variants, 790 inventory rows,
+  1 pricing rule, 8 riders, 191 FTS5 rows).
+- Static typecheck (`tsc --noEmit`), ESLint (`eslint`), and Vitest
+  (5 test files, 19 tests) all PASS as of 2026-12-24.
+- Zero Supabase package dependencies or source-code imports remain.
+- Git working tree contains many uncommitted modifications/additions from the
+  prior SQLite + Zuno migration (not yet committed to Git).
+- Visual browser QA across desktop/tablet/mobile is UNVERIFIED in this session
+  because Chrome remote debugging (`DevToolsActivePort`) was unavailable.
+- Live Anthropic Claude LLM execution is UNVERIFIED because `ANTHROPIC_API_KEY`
+  is `<EMPTY>` in `.env.local`.
+
+================================================================================
+SECTION 2 — EXISTING PROJECT AUDIT
+================================================================================
+
+2.1 Existing Technologies (from package.json)
+Runtime Dependencies:
+- next: 15.5.4 (App Router, Server Components, Route Handlers)
+- react / react-dom: 19.1.0
+- typescript: ^5 (strict mode)
+- tailwindcss: ^4 (+ @tailwindcss/postcss)
+- better-sqlite3: ^13.2.0 (SQLite native driver)
+- drizzle-orm: ^0.45.4 (ORM)
+- zod: ^4.6.7 (input & structured output validation)
+- @langchain/anthropic: ^1.6.6
+- @langchain/core: ^1.5.1
+- @langchain/langgraph: ^1.7.5
+- server-only: ^0.0.1
+
+Dev Dependencies:
+- vitest: ^5.1.1
+- eslint: ^9, eslint-config-next: 15.5.4, @eslint/eslintrc: ^3
+- @types/better-sqlite3: ^9.6.0, @types/node: ^24.19.3, @types/react*: ^19
+- tsx: ^4.23.15
+- dotenv: ^18.0.10 [UNUSED — zero imports left in src/ or scripts/]
+
+2.2 Existing Functionality Inventory
+- [IMPLEMENTED] Location selection -> Haversine radius dark-store resolution
+  (`src/lib/catalog.ts`, `src/app/api/location/route.ts`, `tz_loc` cookie).
+- [IMPLEMENTED] Storefront & product discovery:
+  * Personalized homepage (`/`) with greeting, motivational message, active
+    goals, budget card, restock strip, goal recommendations, affordable picks,
+    quick meals/snacks, recently purchased, categories, and product rails.
+  * Category browsing (`/cn/[slug]/[subId]`) with sticky subcategory sidebar.
+  * Product detail page (`/p/[id]`) with variants, MRP discount, attributes,
+    similar products rail.
+  * Search (`/s` + `/api/search` + `/api/ai/search`) using SQLite FTS5 + LIKE
+    fallback + client-side sort/filter (Relevance, Price asc/desc, In stock,
+    On offer).
+- [IMPLEMENTED] Cart & server-side pricing (`/api/cart/price`, `cart-drawer.tsx`,
+  `src/lib/pricing.ts`): delivery/handling/small-cart/surge fees, tip, ₹1
+  donation (persisted in `localStorage` `tz_cart_extras_v1`), stock capping,
+  unavailable-item substitute suggestions.
+- [IMPLEMENTED] Checkout & atomic orders (`/checkout`, `/api/checkout/session`,
+  `/api/checkout/pay`, `src/lib/orders.ts`): 15-min payment session, atomic
+  SQLite transaction with double-spend guard (`status = 'open'`), conditional
+  stock decrement, simulated order tracking (`/orders`, `/orders/[id]`),
+  cancel-before-packing with inventory restock, reorder button.
+- [IMPLEMENTED] Password/session authentication (`/login`, `/api/auth/*`,
+  `src/lib/auth.ts`): `scrypt` hashing + SHA-256 hashed session tokens in SQLite
+  + HttpOnly `SameSite=Lax` cookie (`zuno_session`).
+- [IMPLEMENTED] Goal-based onboarding (`/onboarding`, `/api/goals`,
+  `src/lib/goals.ts`, `src/lib/goals-config.ts`): 9 goals, optional diet,
+  sensitive allergy exclusions, shopping frequency, budget setup.
+- [IMPLEMENTED] Budget tracking (`/budget`, `/api/budget`, `src/lib/budget.ts`):
+  weekly/monthly budget, spent, remaining, % used, category-wise spending,
+  recent purchases, deterministic insights, savings target.
+- [IMPLEMENTED] Smart replenishment (`/restock`, `/api/replenishment`,
+  `/api/replenishment/[id]`, `src/lib/replenishment.ts`): purchase logging,
+  `initial_estimate` / `history` / `user` override cycles, snooze, dismiss,
+  disable, add-to-basket.
+- [IMPLEMENTED] AI Shopping Assistant & deterministic fallback
+  (`src/lib/ai/shopping-agent.ts`, `recipe.ts`, `search.ts`, `chains.ts`,
+  `graph.ts`, `src/components/chat.tsx`): full LangGraph tool-calling agent
+  when `ANTHROPIC_API_KEY` is set, plus deterministic SQLite-grounded fallback
+  when missing/failing. Persists turns to `ai_conversations`/`ai_messages`.
+- [IMPLEMENTED] AI Order Support Agent (`src/lib/ai/support-agent.ts`,
+  `/api/ai/support`): deterministic refund rule (`auto_approved` vs
+  `needs_review`), cancellation before packing, SQLite `support_tickets`.
+
+2.3 Incomplete, Placeholder, or Partially Wired Features
+- [PARTIAL] Payments: demo mock payment (`outcome: "success" | "fail"`) only;
+  no Razorpay/Stripe integration.
+- [PARTIAL] Product images: Unicode emoji placeholders used everywhere instead
+  of real product photography/CDN assets.
+- [PARTIAL] `in_app_notifications` table & `listInAppNotifications()` helper
+  exist, but NO API route or notification bell UI reads/writes them yet.
+- [PARTIAL] `categoryBudgets` is supported by backend `src/lib/budget.ts`, but
+  `/budget` UI editor does not yet expose per-category budget inputs.
+- [PARTIAL] `ai_conversations`/`ai_messages` persist chat turns server-side,
+  but the chat drawer (`src/components/chat.tsx`) does not reload prior
+  conversation history on page refresh.
+- [PARTIAL] `/orders/[id]` reorder inserts historical `unit_price` into local
+  cart until the cart drawer re-prices it from the server.
+- [PARTIAL] Account page (`/account`) has no profile name/phone editor or
+  address edit (only create/delete).
+- [PARTIAL] Search page (`/s`) does not expose a "Load more" pagination button.
+- [PARTIAL] Delivery ETA & rider tracking are elapsed-time simulated (`ORDER_SIM_SECONDS`).
+- [NOT IMPLEMENTED] Map-based address pin picker (uses GPS or preset areas + jitter).
+- [NOT IMPLEMENTED] Password reset / email verification flow.
+- [NOT IMPLEMENTED] Dedicated `/settings` page (currently split between
+  `/account`, `/onboarding`, `/budget`, `/restock`).
+- [NOT IMPLEMENTED] Streaming AI responses (SSE).
+- [NOT IMPLEMENTED] CI/CD workflow (`.github/workflows/`), LICENSE,
+  CONTRIBUTING.md, CHANGELOG.md, `drizzle.config.ts`.
+
+2.4 Known Broken Features
+- None detected by `typecheck`, `lint`, or `vitest` as of 2026-12-24.
+- Previous `planRecipe()` TODO stub has already been implemented with Zod
+  `jsonSchema` structured output + fallback templates (`paneer butter masala`,
+  `dal tadka`, `poha`).
+- [UNVERIFIED] Full interactive browser flows (login -> onboarding -> shop ->
+  checkout -> order tracking -> budget -> restock -> AI chat) require live
+  browser verification.
+
+================================================================================
+SECTION 3 — DOCUMENTATION AUDIT
+================================================================================
+
+Every existing documentation file was inspected and classified:
+
+File                                  Classification              Action
+--------------------------------------------------------------------------------
+README.md                             Essential but outdated      Rewrite for
+                                      (still describes Supabase,  SQLite, Zuno/
+                                      PostGIS, pgvector, OTP,     Tezly & new
+                                      db:seed:fast)               features.
+
+docs/ARCHITECTURE.md                  Essential but outdated      Rewrite to
+                                      (describes Supabase, RPC,   reflect SQLite,
+                                      embeddings, TODO recipe)    FTS5, auth, goals,
+                                                                  budget & restock.
+
+docs/DATABASE.md                      Outdated / misleading       Replace with
+                                      (Supabase SQL editor, RLS,  docs/DATABASE_SCHEMA.md
+                                      PostGIS setup guide)        for SQLite+Drizzle.
+
+docs/SETUP.md                         Essential but outdated      Merge/update into
+                                      (Supabase key instructions) README.md +
+                                                                  docs/ENVIRONMENT_SETUP.md.
+
+docs2/project-audit.md                Outdated / snapshot         Archive or delete
+                                      (Dec 20 pre-migration       after Phase 1 review
+                                      Supabase audit)             [REQUIRES USER DECISION].
+
+docs2/current-features.md             Outdated / duplicate        Merge verified items
+                                      (says node_modules missing  into docs/PRODUCT_REQUIREMENTS.md,
+                                      & recipe.ts is broken)      then remove docs2/.
+
+docs2/architecture.md                 Outdated / duplicate        Superseded by updated
+                                      (describes Supabase arch)   docs/ARCHITECTURE.md.
+
+docs2/technical-debt.md               Outdated / partially fixed  Carry open items into
+                                      (TD-01..07 already fixed)   docs/SECURITY.md & roadmap,
+                                                                  then remove docs2/.
+
+docs2/implementation-roadmap.md       Outdated                    Replaced by Section 12
+                                                                  of this report.
+
+Note: NO documentation files were deleted in Phase 1 so no historical context
+is lost before your review.
+
+================================================================================
+SECTION 4 — SOURCE CODE CLEANUP
+================================================================================
+
+4.1 Unnecessary / Dead Files & Assets Identified
+- `public/file.svg`, `public/globe.svg`, `public/next.svg`,
+  `public/vercel.svg`, `public/window.svg`
+  * Zero references anywhere in `src/` or `scripts/`.
+  * Classification: Safe to remove [not deleted yet pending confirmation].
+- `supabase/migrations/0001_schema.sql`, `0002_functions.sql`, `0003_rls.sql`
+  * Legacy Postgres migrations; no longer used by application code.
+  * Classification: REQUIRES USER DECISION (archive to reference or remove once
+    you confirm no remote Supabase data needs migration).
+- `docs2/` folder (5 pre-migration audit markdown files)
+  * Classification: Outdated / safe to remove after merging into `docs/`.
+- `src/app/api/layout/home/route.ts`
+  * Zero internal callers in `src/` (public server-driven block JSON endpoint).
+  * Classification: REQUIRES USER DECISION (keep for future mobile/API clients
+    or remove as unused).
+
+4.2 Dependencies Audit
+Removed (in prior SQLite migration, already absent from package.json):
+- `@supabase/ssr`
+- `@supabase/supabase-js`
+- `@huggingface/transformers`
+
+Unused / Leftover in package.json (candidates to remove):
+- `dotenv` (^18.0.10) — zero imports remaining in `src/` or `scripts/`.
+- Script `"db:seed:fast": "tsx scripts/seed.ts --no-embeddings"` — obsolete
+  (`--no-embeddings` flag is ignored by the SQLite seeder).
+- `allowScripts` entries: `onnxruntime-node@1.30.0`, `sharp@0.35.5`,
+  `sharp@0.34.5`, `protobufjs@7.6.6` — leftovers from `@huggingface/transformers`.
+  (Note: `better-sqlite3` currently runs using its prebuilt binary; `npm install`
+  warns about blocked install scripts for `better-sqlite3@13.2.0` and
+  `esbuild@0.28.2`.)
+
+Retained (actively used & required):
+- Core: `next`, `react`, `react-dom`, `server-only`, `zod`, `tailwindcss`,
+  `@tailwindcss/postcss`, `typescript`
+- DB: `better-sqlite3`, `drizzle-orm`, `@types/better-sqlite3`
+- AI: `@langchain/anthropic`, `@langchain/core`, `@langchain/langgraph`
+- Tooling/Tests: `vitest`, `eslint`, `eslint-config-next`, `tsx`
+
+4.3 Already Removed in Prior Migration (Confirmed Gone from Disk)
+- `src/lib/supabase/browser.ts`
+- `src/lib/supabase/env.ts`
+- `src/lib/supabase/server.ts`
+- `src/lib/embeddings.ts`
+
+4.4 Refactoring & Remaining Technical Debt
+- Brand naming mismatch: `APP_NAME = "Zuno"` vs `package.json` `"tezly"` vs
+  `README.md` `"Tezly"` vs prompt working name `"Tezly"`. [REQUIRES USER DECISION]
+- `in_app_notifications` table exists with no API route or header bell UI.
+- `ai_conversations` / `ai_messages` are persisted on write but not loaded into
+  the chat drawer on mount (no `GET /api/ai/history` endpoint yet).
+- `src/lib/orders.ts` has no unique index on `order_events(order_id, status)`.
+  (Code checks `existingStatuses` before insert, so single-node SQLite is mostly
+  safe, but a DB unique constraint is cleaner.)
+- `src/app/api/location/route.ts` and `src/components/checkout` still use
+  random coordinate jitter for newly saved addresses.
+- `src/lib/rate-limit.ts` is in-memory (resets on restart; single-process only).
+- `src/components/cart-drawer.tsx` uses `eslint-disable-next-line
+  react-hooks/exhaustive-deps` in two effects.
+- `src/lib/ai/recipe.ts` imports `ChatPromptTemplate`; works with fallback when
+  `ANTHROPIC_API_KEY` is missing, but fallback only covers 3 dishes
+  (`paneer butter masala`, `dal tadka`, `poha`).
+- No `drizzle.config.ts` or formal migration folder (`drizzle/`) yet; schema is
+  applied idempotently in `src/lib/db/index.ts`.
+
+================================================================================
+SECTION 5 — ENVIRONMENT AND CONFIGURATION AUDIT
+================================================================================
+
+5.1 `.env.local` Variable Status (values NEVER printed)
+Variable                     Status    Classification
+--------------------------------------------------------------------------------
+NEXT_PUBLIC_SUPABASE_URL     <SET>     UNUSED / LEGACY (Supabase removed)
+NEXT_PUBLIC_SUPABASE_ANON_KEY <EMPTY>  UNUSED / LEGACY (Supabase removed)
+SUPABASE_SERVICE_ROLE_KEY    <EMPTY>   UNUSED / LEGACY (Supabase removed)
+ANTHROPIC_API_KEY            <EMPTY>   OPTIONAL (enables Claude LangGraph agents;
+                                       deterministic SQLite fallback active)
+ORDER_SIM_SECONDS            <SET>     OPTIONAL (default: 30)
+DATABASE_PATH                (not set) OPTIONAL (defaults to ./data/zuno.db)
+AI_MODEL                     (not set) OPTIONAL (defaults to claude-opus-5-5)
+
+5.2 `.env.example` Status
+- Already updated to contain safe placeholder descriptions only:
+  `DATABASE_PATH`, `ANTHROPIC_API_KEY`, `AI_MODEL` (commented), `ORDER_SIM_SECONDS`.
+- No secrets present in `.env.example`.
+
+5.3 `.gitignore` Status & Security Fix Applied in Phase 1
+- `.env*` IS properly ignored while `!.env.example` IS tracked.
+- SECURITY GAP FOUND & FIXED TODAY: `.gitignore` did NOT ignore `/data/` or
+  `*.db` / `*.db-wal` / `*.db-shm`. The untracked `data/` directory holding
+  `data/zuno.db` could have been accidentally committed to Git.
+- Updated `d:\LevelX-PUNE\tezlt-rea-blinkit\.gitignore` to add:
+  `/data/`, `*.db`, `*.db-wal`, `*.db-shm`.
+
+5.4 Configuration Files Inspected
+- `next.config.ts`: sets `serverExternalPackages: ["better-sqlite3"]`. Clean.
+- `tsconfig.json`: strict TypeScript config. Verified passing.
+- `vitest.config.mts`: configured for node environment tests. Verified passing.
+- `eslint.config.mjs`: ESLint 9 + `eslint-config-next`. Verified 0 warnings.
+- `postcss.config.mjs`: Tailwind CSS v4 plugin. Clean.
+- Missing config files: `drizzle.config.ts`, `.github/workflows/ci.yml`.
+
+5.5 Security Rules Check
+- Zero secrets printed or committed.
+- Zero private credentials exposed in client components (`NEXT_PUBLIC_*` not
+  used for any private key).
+- Legacy Supabase variables remain inside local `.env.local` (NOT deleted per
+  safety rule; safe for you to remove manually once remote backup is confirmed).
+
+================================================================================
+SECTION 6 — CURRENT ARCHITECTURE
+================================================================================
+
+6.1 High-Level Dependency Map
+
+  Browser (React 19 Client Components + localStorage Cart)
+     │
+     ├── Pages (App Router RSC / Client):
+     │     /, /s, /cn/[slug]/[subId], /p/[id], /checkout, /orders, /orders/[id],
+     │     /login, /account, /onboarding, /budget, /restock, error, not-found
+     │
+     ├── API Route Handlers (`src/app/api/**/route.ts` — 20 endpoints):
+     │     Auth:          /api/auth/{signup,login,logout,me}
+     │     Storefront:    /api/location, /api/search, /api/layout/home, /api/health
+     │     Cart/Checkout: /api/cart/price, /api/checkout/{session,pay}
+     │     Orders:        /api/orders/[id]
+     │     Addresses:     /api/addresses
+     │     Goals/Prefs:   /api/goals
+     │     Budget:        /api/budget
+     │     Replenishment: /api/replenishment, /api/replenishment/[id]
+     │     AI:            /api/ai/{chat,search,substitutes,support}
+     │
+     └── Server Libraries (`src/lib/**`):
+           auth.ts          ── scrypt + SHA-256 sessions + HttpOnly cookie
+           catalog.ts       ── Haversine store lookup + FTS5 search + pricing
+           orders.ts        ── atomic SQLite checkout/cancel + order sim
+           goals.ts         ── goal/diet/allergy recommendation engine
+           goals-config.ts  ── 9 goal defs, diets, quotes, restock heuristics
+           budget.ts        ── deterministic weekly/monthly spend calculations
+           replenishment.ts ── purchase tracking & restock cycle management
+           pricing.ts       ── pure bill/fee calculator
+           orderSim.ts      ── elapsed-time simulated delivery stages
+           rate-limit.ts    ── in-memory sliding window limiter
+           ai/*             ── LangChain/LangGraph + deterministic fallback
+           db/*             ── better-sqlite3 singleton, Drizzle schema, seeder
+                │
+                ▼
+         SQLite (`./data/zuno.db`, WAL mode, foreign_keys=ON, FTS5)
+
+6.2 External Services
+- Anthropic Claude API (`@langchain/anthropic`): OPTIONAL. When
+  `ANTHROPIC_API_KEY` is absent, deterministic SQLite fallback runs cleanly.
+- Google Fonts (`Inter` via `next/font/google`): required at build time for
+  Next.js font optimization.
+- No external database, payment gateway, SMS/email provider, or map API is
+  currently connected.
+
+6.3 Deployment Architecture
+- Currently configured for local Node.js runtime (`next start`).
+- No Dockerfile, railway.toml, fly.toml, render.yaml, or vercel.json exists.
+
+================================================================================
+SECTION 7 — PROPOSED (AND CURRENTLY IMPLEMENTED) SQLITE ARCHITECTURE
+================================================================================
+
+7.1 Database, ORM & Driver
+- Database: SQLite 3 (WAL journal mode, `foreign_keys = ON`).
+- Driver: `better-sqlite3` (synchronous, fast, atomic transactions, native FTS5).
+- ORM: `drizzle-orm` (type-safe queries against `src/lib/db/schema.ts`).
+- Search: SQLite FTS5 virtual table `products_fts` kept synced via INSERT /
+  UPDATE / DELETE triggers, with LIKE fallback.
+
+7.2 Implemented Tables (22 Relational Tables + 1 FTS5 Virtual Table)
+1.  stores (id, name, type, lat, lng, radius_m, prep_minutes, stress_level, is_disrupted, created_at)
+2.  categories (id, parent_id FK, name, slug UNIQUE, emoji, sort)
+3.  products (id, name, brand, category_id FK, description, attributes JSON, emoji, tags)
+4.  products_fts (FTS5 virtual table: name, brand, description, tags)
+5.  variants (id, product_id FK cascade, unit_label, mrp)
+6.  inventory (store_id FK, variant_id FK, price, stock, max_per_order, PK(store_id, variant_id))
+7.  pricing_rules (id=1 check, rules JSON)
+8.  riders (id, name, rating)
+9.  users (id UUID PK, email UNIQUE, password_hash, name, phone, created_at)
+10. sessions (id PK, user_id FK cascade, token_hash UNIQUE, expires_at, created_at)
+11. addresses (id, user_id FK cascade, label, line1, area, lat, lng, created_at)
+12. payment_sessions (id UUID PK, user_id FK, store_id FK, address_id FK, lines JSON, bill JSON, amount, status, expires_at, created_at)
+13. orders (id, user_id FK, store_id FK, address_snapshot JSON, bill JSON, payment_mode, status, rider_id FK, eta_minutes, placed_at, delivered_at)
+14. order_lines (order_id FK, variant_id FK, name, unit_label, emoji, qty, unit_price, mrp, PK(order_id, variant_id))
+15. order_events (id, order_id FK cascade, status, at, note)
+16. support_tickets (id, order_id FK, user_id FK, issue_type, details, proposed_refund, status, created_at)
+17. user_goals (id, user_id FK cascade, goal_id, custom_label, created_at)
+18. user_preferences (user_id PK FK, diet, allergies JSON, preferred_categories JSON, shopping_frequency, onboarding_completed, updated_at)
+19. budgets (user_id PK FK, period, amount, savings_target, category_budgets JSON, updated_at)
+20. purchase_history (id, user_id FK, order_id FK, product_id FK, variant_id FK, category_id FK, name, unit_label, qty, unit_price, purchased_at)
+21. restock_items (id, user_id FK, product_id FK, variant_id FK, name, emoji, unit_label, estimated_days, user_override_days, estimate_source, last_purchased_at, next_restock_at, snoozed_until, dismissed, disabled, updated_at)
+22. ai_conversations (id PK, user_id FK, title, created_at, updated_at)
+23. ai_messages (id, conversation_id FK cascade, role, content, created_at)
+24. in_app_notifications (id, user_id FK cascade, type, title, body, meta JSON, read, created_at)
+
+(Note: Cart remains in browser `localStorage` (`tz_cart_v1`) and is priced on
+the server via `/api/cart/price`. If cross-device cart sync is desired in the
+next phase, add `carts` and `cart_items` tables [REQUIRES USER DECISION].)
+
+7.3 Supabase Replacement Mapping
+- Supabase Auth (Email OTP)     -> `crypto.scryptSync` + SQLite `sessions` + HttpOnly cookie
+- Supabase Postgres             -> SQLite (`better-sqlite3` + `drizzle-orm`)
+- PostGIS `ST_Covers/Distance`  -> `haversineMeters()` against store `(lat, lng, radius_m)`
+- `pg_trgm` / `search_tsv`      -> SQLite FTS5 `products_fts` (BM25) + LIKE fallback
+- `pgvector` embeddings         -> Deterministic catalog filtering & ranking (MVP)
+- Supabase RPC functions        -> Typed server-side TS modules (`catalog.ts`, `orders.ts`)
+- Supabase RLS policies         -> Explicit `currentUser()` + `eq(table.userId, user.id)`
+                                   in every protected API route & server service
+- Supabase middleware           -> Lightweight passthrough (`src/middleware.ts`)
+
+7.4 Data Migration Status
+- Remote Supabase data migration: [UNVERIFIED / NOT PERFORMED] — `.env.local`
+  had empty `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
+- Local seed data in `data/zuno.db` is freshly generated from `scripts/catalog-data.ts`.
+
+7.5 Persistent Storage Requirements (Deployment Warning)
+- SQLite writes to a local file (`DATABASE_PATH`, default `./data/zuno.db`).
+- EPHEMERAL SERVERLESS HOSTS (Vercel Serverless, Netlify Functions) WILL LOSE
+  DATA on every redeploy/cold start.
+- Production requires either:
+  (a) A host with a persistent volume (Railway, Fly.io, Render Disk, VPS/Docker)
+      with `DATABASE_PATH` mounted on that volume + scheduled SQLite backups, OR
+  (b) Migrating the Drizzle schema to Turso/LibSQL if deploying serverlessly.
+- [REQUIRES USER DECISION] Choose target hosting platform.
+
+================================================================================
+SECTION 8 — NEW PRODUCT REQUIREMENTS
+================================================================================
+
+8.1 Product Vision & Positioning
+- Gen Z Goal-Based AI Shopping & Lifestyle Companion.
+- Tagline: "Your goals. Your basket. Your budget."
+- Core loop: Choose goals -> Set budget -> Get personalized recommendations ->
+  Shop -> Track consumption -> Receive smart restock reminders.
+
+8.2 Target Audience & Main Problem
+- Target: Students, young professionals, fitness-minded Gen Z shoppers in India.
+- Problem: Quick-commerce apps optimize for impulse ordering, not routines,
+  monthly student budgets, nutrition goals, or preventing forgotten essentials.
+
+8.3 Core MVP Features
+- Feature A: Goal-Based Onboarding (multi-select 9 goals, optional diet &
+  sensitive allergy exclusions never inferred, frequency, budget; editable
+  anytime; never re-shown after completion).
+- Feature B: Personalized AI Shopping Assistant (catalog-grounded only; never
+  invents products/prices/stock/nutrition/discounts/ETAs; requires explicit
+  user confirmation before adding items; deterministic fallback when LLM key
+  is missing; rate-limited; persists conversation history).
+- Feature C: Budget Management (weekly/monthly budget, spent, remaining, %
+  used, category spend, recent purchases, optional savings target, affordable
+  alternatives; deterministic calculations; NO wallets/UPI balance/banking).
+- Feature D: Smart Replenishment (per-item purchase tracking, honest
+  `initial_estimate` / `history` / `user` labels, snooze/dismiss/disable,
+  custom frequency override, in-app reminders, one-tap add to basket).
+- Feature E: Tasteful Motivational Messaging (rotated curated messages; zero
+  guilt, body shaming, or false health claims).
+- Feature F: Personalized Homepage (greeting, goals, remaining budget, restock
+  reminders, AI entry point, goal picks, affordable picks, quick meals,
+  recently purchased, categories, everyday essentials).
+
+8.4 Out-of-Scope (Explicitly Excluded for MVP)
+- Wallets, UPI balances, bank account linking, loans, investments.
+- External push notifications / SMS / WhatsApp without infrastructure & opt-in.
+- Medical/prescription advice or nutrition macro calculations without verified data.
+- Multi-vendor marketplace, restaurant food delivery, print-outs.
+- Admin dashboard UI (until Phase 2+ if requested).
+
+================================================================================
+SECTION 9 — COMPLETE UI/UX REQUIREMENTS
+================================================================================
+
+9.1 Design Direction
+- Gen Z friendly, modern, fresh, minimal, playful-yet-professional, trustworthy.
+- Avoid generic admin dashboard aesthetics, Blinkit yellow/green cloning,
+  excessive gradients, glassmorphism, or decorative animations.
+
+9.2 Implemented Color Palette (Centralized in `src/app/globals.css`)
+Role                        Token                    HEX
+--------------------------------------------------------------------------------
+Primary Brand (Forest Pine) --color-brand            #0D6E4E
+Primary Hover               --color-brand-hover      #09583E
+Primary Deep Text           --color-brand-700        #084732
+Primary Soft / Tint / Line  --color-brand-50/100/200 #ECF7F2 / #D1EDE0 / #A5D9C2
+Secondary (Slate Ink)       --color-secondary        #1C2420 (hover #2E3833)
+Accent (Warm Terracotta)    --color-accent           #C85A17
+Accent Soft / Border        --color-accent-50 / 200  #FFF5EE / #F5D2B8
+Canvas / Surface / Sunk     --color-canvas / surface #F6F7F5 / #FFFFFF / #EEF0ED
+Borders                     --color-line / -strong   #E2E6E1 / #CBD1CA
+Text Hierarchy              --color-ink / sec / mut  #141A17 / #3F4A44 / #5F6B64
+Success                     --color-success (+50/200)#0D6E4E / #ECF7F2 / #A5D9C2
+Warning                     --color-warning (+50/200)#9A5B06 / #FEF6E6 / #F3D59B
+Danger (Error)              --color-danger (+50/200) #B42318 / #FEF2F2 / #F4C5C1
+Info                        --color-info (+50/200)   #175CD3 / #EFF5FF / #C2D8FA
+
+Audit Result: 0 scattered raw color classes (`red-*`, `amber-*`, `sky-*`,
+`violet-*`, `zinc-*`, `emerald-*`, `green-*`, `orange-*`) remain in `src/app`
+or `src/components`.
+
+9.3 Typography, Spacing & Component System
+- Font: `Inter` via `next/font/google`, `tabular-nums` on prices/timers/counts.
+- Radii: `--radius-control` (0.75rem), `--radius-card` (1rem), `--radius-panel` (1.5rem).
+- Shadows: `--shadow-card`, `--shadow-card-hover`, `--shadow-floating`, `--shadow-sheet`.
+- Shared primitives (`src/components/ui.tsx`): `BrandMark`, `Notice`,
+  `OrderStatusPill`, `EmptyState`.
+- Motion: subtle drawer/fade transitions respecting `prefers-reduced-motion`.
+
+9.4 Accessibility & Responsive Checklist
+- Skip-to-main-content link, `#main-content` landmark, accessible WAI-ARIA
+  combobox search with `Escape` dismissal, `<fieldset>`/`<legend>` on checkout
+  radio groups, `role="progressbar"` on order tracking & budget bars,
+  `aria-current="page"` on active subcategories, `aria-live="polite"` on AI chat.
+- Touch targets >= 36–44px; responsive grids (2 -> 3 -> 4 -> 5 -> 6 columns);
+  no horizontal overflow (`overflow-x: hidden`).
+
+9.5 Screen-by-Screen Status
+- `/` (Personalized Home)          [IMPLEMENTED] Needs live visual QA.
+- `/login` (Sign in / Sign up)     [IMPLEMENTED] Needs live visual QA.
+- `/onboarding` (3-step goals)     [IMPLEMENTED] Needs live visual QA.
+- `/budget` (Budget dashboard)     [IMPLEMENTED] Needs category-budget editor UI.
+- `/restock` (Smart replenishment) [IMPLEMENTED] Needs live visual QA.
+- `/s` (Search + sort/filters)     [IMPLEMENTED] Needs pagination UI ("Load more").
+- `/cn/[slug]/[subId]` (Category)  [IMPLEMENTED] Needs live visual QA.
+- `/p/[id]` (Product detail)       [IMPLEMENTED] Needs real product images.
+- `/checkout` (Address + Payment)  [IMPLEMENTED] Demo mock payment only.
+- `/orders` & `/orders/[id]`       [IMPLEMENTED] Needs live visual QA.
+- `/account` (Profile & links)     [IMPLEMENTED] Needs profile/address edit UI.
+- `/notifications`                 [NOT IMPLEMENTED] Table ready, UI missing.
+- AI Chat Drawer                   [IMPLEMENTED] Needs history reload on refresh.
+
+================================================================================
+SECTION 10 — REQUIRED SAAS FILES
+================================================================================
+
+Existing Files:
+- `.gitignore` (UPDATED in Phase 1 to ignore `/data/` & `*.db*`)
+- `.env.example` (present, safe SQLite template)
+- `README.md` (present, OUTDATED — still references Supabase)
+- `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/SETUP.md` (OUTDATED)
+- `docs2/*.md` (5 pre-migration audit snapshots — OUTDATED)
+- `vitest.config.mts`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`
+
+Missing Recommended SaaS Files (to create in next phase):
+- `docs/PRODUCT_REQUIREMENTS.md`
+- `docs/DATABASE_SCHEMA.md` (replaces `docs/DATABASE.md`)
+- `docs/API_DOCUMENTATION.md`
+- `docs/AI_SYSTEM.md`
+- `docs/DESIGN_SYSTEM.md`
+- `docs/ENVIRONMENT_SETUP.md` (replaces `docs/SETUP.md`)
+- `docs/SECURITY.md`
+- `docs/TESTING.md`
+- `docs/DEPLOYMENT.md`
+- `CHANGELOG.md`
+- `drizzle.config.ts` (formal Drizzle Kit migrations)
+- `.github/workflows/ci.yml` (automated typecheck, lint, test, build)
+- `LICENSE` (if open-sourcing)
+
+================================================================================
+SECTION 11 — SECURITY AND TECHNICAL RISKS
+================================================================================
+
+CRITICAL:
+- [FIXED IN PHASE 1] Local SQLite database (`data/zuno.db`) was not ignored by
+  `.gitignore`, risking accidental commit of user password hashes & sessions.
+- [OPEN] Ephemeral deployment persistence risk: deploying SQLite on Vercel or
+  serverless functions without a persistent volume causes total data loss.
+
+HIGH:
+- [OPEN] No CSRF `Origin` / `Referer` check middleware on cookie-authenticated
+  state-changing POST/PUT/PATCH/DELETE routes (mitigated partially by
+  `SameSite=Lax`, should add strict Origin check in production).
+- [OPEN] In-memory rate limiter (`src/lib/rate-limit.ts`) resets on server
+  restart and does not coordinate across multiple instances.
+- [OPEN] Uncommitted large working tree: changes are not yet committed to Git,
+  risking accidental loss.
+
+MEDIUM:
+- [OPEN] `in_app_notifications` and `ai_conversations` are partially wired (DB
+  exists, missing UI/GET routes).
+- [OPEN] No password reset or email verification flow on local auth.
+- [OPEN] `order_events` lacks a DB unique constraint on `(order_id, status)`.
+- [OPEN] No formal Drizzle Kit migration history (`drizzle/` folder); schema
+  changes currently rely on `CREATE TABLE IF NOT EXISTS`.
+- [OPEN] `npm install` reports 5 audit vulnerabilities (1 low, 2 high, 2 critical)
+  and blocked install scripts for `better-sqlite3@13.2.0` / `esbuild@0.28.2`.
+  Review with `npm audit` before production launch.
+
+LOW:
+- [OPEN] Unused `dotenv` devDependency, unused `public/*.svg` template assets,
+  obsolete `db:seed:fast` script, and obsolete `allowScripts` entries.
+- [OPEN] Product imagery uses emoji placeholders rather than real CDN images.
+- [OPEN] No automated E2E browser tests (Playwright).
+- [OPEN] `footer.tsx` static text changed after last `next build`; re-run build
+  before release.
+
+================================================================================
+SECTION 12 — IMPLEMENTATION ROADMAP (NEXT PHASE)
+================================================================================
+
+Milestone 1 — Repo Hygiene, Brand Finalization & Git Baseline
+- Objective: Lock in clean Git baseline, remove confirmed dead assets/deps,
+  confirm brand name (`Zuno` vs `Tezly`).
+- Files: `package.json`, `public/*.svg`, `docs2/`, `supabase/`, `src/lib/config.ts`.
+- Dependencies: User decisions from Section 14.
+- Acceptance criteria: Zero unused deps/assets; clean `git commit`; accurate
+  `README.md`.
+- Testing: `npm run typecheck && npm run lint && npm test && npm run build`.
+
+Milestone 2 — SaaS Documentation Consolidation
+- Objective: Replace outdated Supabase docs with accurate SQLite/Zuno docs.
+- Files: `README.md`, `docs/{PRODUCT_REQUIREMENTS,ARCHITECTURE,DATABASE_SCHEMA,
+  API_DOCUMENTATION,AI_SYSTEM,DESIGN_SYSTEM,ENVIRONMENT_SETUP,SECURITY,TESTING,
+  DEPLOYMENT}.md`, `CHANGELOG.md`.
+- Dependencies: Milestone 1.
+- Acceptance criteria: Every doc matches live code; zero Supabase references.
+- Testing: Manual link & grep verification.
+
+Milestone 3 — Complete Partially Wired Features
+- Objective: Finish `GET /api/ai/history` (chat history reload), category
+  budget inputs on `/budget`, `/api/notifications` + header bell badge, profile
+  & address editing on `/account`, and "Load more" pagination on `/s`.
+- Files: `src/app/api/ai/history/route.ts`, `src/components/chat.tsx`,
+  `src/app/budget/page.tsx`, `src/app/api/notifications/route.ts`,
+  `src/components/header.tsx`, `src/app/account/page.tsx`, `src/app/s/page.tsx`.
+- Dependencies: Milestone 1.
+- Acceptance criteria: All features backed by SQLite with Zod validation &
+  user-ownership checks.
+- Testing: New Vitest tests + live browser QA.
+
+Milestone 4 — Security Hardening & Drizzle Migrations
+- Objective: Add `Origin` CSRF validation, `UNIQUE(order_id, status)` on
+  `order_events`, `drizzle.config.ts` + generated migrations, and CI workflow.
+- Files: `src/middleware.ts`, `src/lib/db/schema.ts`, `drizzle.config.ts`,
+  `.github/workflows/ci.yml`.
+- Dependencies: Milestone 3.
+- Acceptance criteria: CI runs `typecheck`, `lint`, `test`, `build`; `npm audit`
+  issues triaged.
+- Testing: Negative auth/CSRF/isolation tests in Vitest.
+
+Milestone 5 — Live Visual QA & Production Deployment
+- Objective: Browser-test every route on desktop (1440px), tablet (768px), and
+  mobile (390px); replace emoji images with real assets if supplied; deploy to
+  persistent-volume host with automated SQLite backups.
+- Files: UI fixes as discovered, `Dockerfile` or platform config.
+- Dependencies: Milestone 4 + hosting decision.
+- Acceptance criteria: Verified E2E journey with persisted SQLite across restarts.
+- Testing: Playwright E2E + live smoke test on deployed URL.
+
+================================================================================
+SECTION 13 — CHANGES PERFORMED IN PHASE 1 (THIS TURN)
+================================================================================
+
+Files Modified:
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\.gitignore`
+  * Added `/data/`, `*.db`, `*.db-wal`, `*.db-shm` to prevent accidental commit
+    of local SQLite database files containing user password/session hashes.
+
+Files Created:
+- `d:\LevelX-PUNE\tezlt-rea-blinkit\requirement_phase_1.txt` (this report).
+
+Files Deleted:
+- None (all cleanup candidates await your approval in Section 14).
+
+Dependencies Changed:
+- None in this turn.
+
+Tests Executed (2026-12-24):
+- `npm run typecheck` (`tsc --noEmit`): PASS (0 errors)
+- `npm run lint` (`eslint`): PASS (0 errors, 0 warnings)
+- `npm run test` (`vitest run`): PASS — 5 test files, 19 tests
+  * `src/lib/pricing.test.ts` (8 tests)
+  * `src/lib/orderSim.test.ts` (3 tests)
+  * `src/lib/zuno.test.ts` (4 tests)
+  * `src/lib/ai/recipe.test.ts` (3 tests)
+  * `src/lib/ai/graph.test.ts` (1 test)
+
+Build Result:
+- Last full `next build` (run prior to the 1-line `footer.tsx` copy edit): PASS
+  (30/30 routes compiled in 6.4s). Re-run `npm run build` in Milestone 1.
+
+================================================================================
+SECTION 14 — UNVERIFIED ITEMS AND USER DECISIONS
+================================================================================
+
+UNVERIFIED:
+1. Live visual browser inspection across desktop/tablet/mobile viewports
+   (Chrome `DevToolsActivePort` not available in this session).
+2. Live Anthropic Claude API tool-calling (`ANTHROPIC_API_KEY` is `<EMPTY>`).
+3. Remote Supabase database backup/migration (credentials are `<EMPTY>`).
+4. Production deployment persistence & automated SQLite backups.
+5. `npm audit` vulnerability triage (5 advisories reported by npm).
+6. End-to-end Playwright test suite (not yet created).
+
+REQUIRES USER DECISION:
+1. **Final Brand Name:** Keep `Zuno` (currently set in `src/lib/config.ts`) or
+   revert customer-facing branding to `Tezly` (or rename `package.json` to `zuno`)?
+2. **Hosting / Persistence:** Choose a persistent-volume SQLite host (Railway,
+   Fly.io, Render Disk, VPS/Docker) OR migrate Drizzle to Turso/LibSQL for
+   serverless hosting?
+3. **Legacy Artifacts:** Approve deleting `docs2/` (after merging), `supabase/`
+   migrations, unused `public/*.svg` defaults, unused `dotenv`, and obsolete
+   `db:seed:fast` script?
+4. **Legacy `.env.local` Variables:** Approve removing the 3 unused Supabase
+   keys from your local `.env.local`?
+5. **Cross-Device Cart:** Keep cart in `localStorage` (current) or persist
+   `carts`/`cart_items` in SQLite for cross-device sync?
+6. **Real Payments / Images:** Should next phase stay on mock payments + emojis,
+   or integrate Razorpay test mode and product photography?
+
+================================================================================
+SECTION 15 — NEXT ACTIONS (TOP 5 IN PRIORITY ORDER)
+================================================================================
+
+1. Review Section 14 decisions (brand name, hosting/persistence, legacy cleanup)
+   and commit the current verified SQLite + Zuno working tree to Git.
+2. Clean up confirmed unused items (`dotenv`, `db:seed:fast`, stale
+   `allowScripts`, `public/*.svg`, `docs2/`) and run a fresh `npm run build`.
+3. Replace outdated Supabase docs (`README.md`, `docs/*.md`) with accurate
+   SQLite/Zuno SaaS documentation listed in Section 10.
+4. Enable Chrome remote debugging (or run locally in Chrome) and perform full
+   desktop/mobile visual QA of `/`, `/onboarding`, `/budget`, `/restock`, `/s`,
+   `/checkout`, `/orders/[id]`, and the AI chat drawer.
+5. Build Milestone 3 completions: chat history reload (`GET /api/ai/history`),
+   category budgets UI on `/budget`, and in-app notifications API + header bell.
+
+================================================================================
+END OF REQUIREMENT PHASE 1 REPORT
+================================================================================

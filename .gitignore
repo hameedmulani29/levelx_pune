@@ -40,4 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# local SQLite database files (persistent data, never commit)
+/data/
+*.db
+*.db-wal
+*.db-shm
+
 !.env.example

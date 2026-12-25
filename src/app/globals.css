@@ -1,25 +1,272 @@
 @import "tailwindcss";
 
-/* Tezly brand: teal-green primary, orange accent. */
+/*
+ * Zuno Design System
+ * Visual identity: Fresh, energetic, minimal, Gen Z lifestyle-commerce.
+ * Dominant brand color: Forest Green (#245C3A) + Deep Green (#173D2B)
+ * Selective highlight: Fresh Lime (#B7F36B)
+ * AI-specific accent: Lavender (#9385F5)
+ */
 @theme {
-  --color-brand: #0f9d76;
-  --color-brand-50: #ecfdf7;
-  --color-brand-100: #d1fae9;
-  --color-brand-700: #0b6e53;
-  --color-accent: #f97316;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Primary Brand Colors */
+  --color-lime: #b7f36b;
+  --color-lime-hover: #a6e656;
+  --color-forest: #245c3a;
+  --color-deep: #173d2b;
+  --color-mint: #e9f7df;
+
+  /* Mapped Brand Aliases (keeps existing utility classes consistent) */
+  --color-brand: #245c3a;
+  --color-brand-hover: #173d2b;
+  --color-brand-50: #e9f7df;
+  --color-brand-100: #d6efc6;
+  --color-brand-200: #bfe2a8;
+  --color-brand-700: #173d2b;
+
+  /* Secondary */
+  --color-secondary: #173d2b;
+  --color-secondary-hover: #102b1e;
+
+  /* Neutral Surfaces & Borders */
+  --color-canvas: #f7f8f2;
+  --color-surface: #ffffff;
+  --color-surface-sunk: #eff3e9;
+  --color-line: #e5ebdd;
+  --color-line-strong: #d1dac6;
+
+  /* Typography Ink Hierarchy */
+  --color-ink: #17211b;
+  --color-ink-secondary: #37453c;
+  --color-ink-muted: #58655b; /* darkened slightly from #68756B for strong WCAG AA contrast on #F7F8F2 */
+  --color-ink-subtle: #68756b;
+
+  /* Selective Accent Colors */
+  --color-coral: #ff8066;
+  --color-coral-50: #fff1ee;
+  --color-coral-200: #ffcabf;
+  --color-coral-700: #b2371d;
+
+  /* Lavender — RESERVED FOR AI-RELATED ELEMENTS */
+  --color-lavender: #9385f5;
+  --color-lavender-50: #f3f1fe;
+  --color-lavender-200: #d8d2fc;
+  --color-lavender-700: #4f3fb8;
+
+  /* Yellow — small highlights & attention indicators */
+  --color-sun: #f6c95b;
+  --color-sun-50: #fef9e7;
+  --color-sun-200: #f5df9d;
+  --color-sun-700: #7f5800;
+
+  /* Legacy accent alias (warm Coral-derived for discount/urgency chips) */
+  --color-accent: #b2371d;
+  --color-accent-50: #fff1ee;
+  --color-accent-200: #ffcabf;
+
+  /* Semantic Feedback Colors */
+  --color-success: #245c3a;
+  --color-success-50: #e9f7df;
+  --color-success-200: #bfe2a8;
+
+  --color-warning: #7f5800;
+  --color-warning-50: #fef9e7;
+  --color-warning-200: #f5df9d;
+  --color-warning-solid: #c98f13;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #911c13;
+  --color-danger-50: #fef2f2;
+  --color-danger-200: #f4c5c1;
+
+  --color-info: #175cd3;
+  --color-info-50: #eff5ff;
+  --color-info-200: #c2d8fa;
+
+  /* Typography — Manrope */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Radii (12–18px cards, 20–24px large panels) */
+  --radius-control: 0.75rem; /* 12px */
+  --radius-card: 1rem;       /* 16px */
+  --radius-panel: 1.5rem;    /* 24px */
+
+  /* Subtle Border-First Elevation */
+  --shadow-card: 0 1px 2px 0 rgb(23 33 27 / 0.04);
+  --shadow-card-hover: 0 8px 20px -8px rgb(23 61 43 / 0.12);
+  --shadow-floating: 0 10px 26px -6px rgb(23 61 43 / 0.28);
+  --shadow-sheet: -8px 0 28px rgb(23 33 27 / 0.12);
+  --shadow-modal: 0 20px 44px -12px rgb(23 33 27 / 0.2);
+
+  /* Motion timings */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Base layer */
 html {
   color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: #f7f7f8;
-  color: #18181b;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  overflow-x: hidden;
+  text-rendering: optimizeLegibility;
 }
 
-/* Thin scrollbars for horizontal rails. */
+/* Typography helper classes matching the Phase 1 scale */
+.text-page-title {
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem); /* 28px -> 36px */
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.text-section-title {
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem); /* 20px -> 24px */
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.text-card-title {
+  font-size: clamp(1rem, 1.2vw, 1.125rem); /* 16px -> 18px */
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.text-supporting {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.45;
+  color: var(--color-ink-muted);
+}
+
+/* Accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+/* Skip link for keyboard & screen-reader users */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 100;
+  border-radius: var(--radius-control);
+  background: var(--color-forest);
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+}
+
+/* Subtle horizontal scrollbar */
 .overflow-x-auto {
   scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Restrained motion (150–220ms) */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulseSoft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes skeletonShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.animate-sheet-in {
+  animation: slideInRight 0.2s var(--ease-standard) forwards;
+}
+
+.animate-modal-in {
+  animation: modalIn 0.18s var(--ease-standard) forwards;
+}
+
+.animate-toast-in {
+  animation: toastIn 0.18s var(--ease-standard) forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.16s ease-out forwards;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-sunk) 25%,
+    #f8faf4 50%,
+    var(--color-surface-sunk) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-in,
+  .animate-modal-in,
+  .animate-toast-in,
+  .animate-fade-in,
+  .skeleton {
+    animation: none !important;
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

@@ -3,7 +3,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/providers";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { Icon, type IconName } from "@/components/icons";
+import { Badge, Button, EmptyState, Field, Input, Skeleton } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui-client";
+import { COMMON_TIMEZONES } from "@/lib/timezone";
+
+interface NotifPrefs {
+  restockEnabled: boolean;
+  ordersEnabled: boolean;
+  budgetEnabled: boolean;
+  systemEnabled: boolean;
+  timezone: string;
+}
+
+interface Profile {
+  id: string;
+  email: string;
+  name: string | null;
+  phone: string | null;
+  createdAt: string;
+}
 
 interface Address {
   id: number;
@@ -13,64 +32,281 @@ interface Address {
 }
 
 export default function AccountPage() {
-  const { userEmail } = useApp();
+  const { userEmail, notify } = useApp();
   const router = useRouter();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [deleteTargetAddr, setDeleteTargetAddr] = useState<Address | null>(null);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<NotifPrefs | null>(null);
+  const [savingNotifPrefs, setSavingNotifPrefs] = useState(false);
 
   useEffect(() => {
-    if (!userEmail) return;
-    fetch("/api/addresses")
-      .then((r) => r.json())
-      .then((d) => setAddresses(d.addresses ?? []));
+    if (!userEmail) {
+      setLoading(false);
+      return;
+    }
+    Promise.all([fetch("/api/account"), fetch("/api/addresses"), fetch("/api/notifications/preferences")])
+      .then(async ([pRes, aRes, nRes]) => {
+        if (pRes.ok) {
+          const pd = await pRes.json();
+          if (pd.profile) {
+            setProfile(pd.profile);
+            setNameInput(pd.profile.name ?? "");
+            setPhoneInput(pd.profile.phone ?? "");
+          }
+        }
+        if (aRes.ok) {
+          const ad = await aRes.json();
+          setAddresses(ad.addresses ?? []);
+        }
+        if (nRes.ok) {
+          const nd = await nRes.json();
+          if (nd.preferences) setNotifPrefs(nd.preferences as NotifPrefs);
+        }
+      })
+      .finally(() => setLoading(false));
   }, [userEmail]);
 
-  if (!userEmail)
+  if (!userEmail) {
     return (
-      <div className="py-20 text-center">
-        <Link href="/login?next=/account" className="rounded-lg bg-brand px-5 py-3 font-semibold text-white">
-          Log in
-        </Link>
+      <div className="py-10">
+        <EmptyState
+          icon="user"
+          title="Sign in to your account"
+          description="Manage your profile, goals, budget, restock reminders, saved addresses, and orders."
+          action={{ label: "Log in / Sign up", href: "/login?next=/account" }}
+        />
       </div>
     );
+  }
 
-  async function remove(id: number) {
-    await fetch(`/api/addresses?id=${id}`, { method: "DELETE" });
-    setAddresses((a) => a.filter((x) => x.id !== id));
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: nameInput, phone: phoneInput }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error ?? "Could not update profile", "error");
+        return;
+      }
+      setProfile(data.profile);
+      setEditing(false);
+      notify("Profile updated", "success");
+      router.refresh();
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function confirmRemoveAddress() {
+    if (!deleteTargetAddr) return;
+    const res = await fetch(`/api/addresses?id=${deleteTargetAddr.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setAddresses((a) => a.filter((x) => x.id !== deleteTargetAddr.id));
+      notify("Address removed", "success");
+    } else {
+      notify("Could not delete address", "error");
+    }
+    setDeleteTargetAddr(null);
+  }
+
+  async function confirmDeleteAccount() {
+    setDeletingAccount(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirmation: "DELETE" }),
+      });
+      if (!res.ok) {
+        notify("Could not delete account", "error");
+        return;
+      }
+      notify("Account deleted", "info");
+      router.replace("/welcome");
+      router.refresh();
+    } finally {
+      setDeletingAccount(false);
+      setDeleteAccountOpen(false);
+    }
+  }
+
+  async function updateNotifPref(patch: Partial<NotifPrefs>) {
+    setSavingNotifPrefs(true);
+    try {
+      const res = await fetch("/api/notifications/preferences", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        notify("Could not save notification preferences", "error");
+        return;
+      }
+      const d = await res.json();
+      setNotifPrefs(d.preferences as NotifPrefs);
+      notify("Preferences saved", "success");
+    } finally {
+      setSavingNotifPrefs(false);
+    }
   }
 
   async function logout() {
-    await supabaseBrowser().auth.signOut();
-    router.replace("/");
+    await fetch("/api/auth/logout", { method: "POST" });
+    notify("Signed out");
+    router.replace("/welcome");
     router.refresh();
   }
 
+  const displayName = profile?.name || userEmail.split("@")[0];
+
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <section className="rounded-2xl bg-white p-5">
-        <p className="text-sm text-zinc-500">Logged in as</p>
-        <p className="text-lg font-semibold">{userEmail}</p>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-page-title text-deep">Profile &amp; Settings</h1>
+          <p className="text-supporting mt-0.5">Manage your personal goals, preferences, addresses, and account security.</p>
+        </div>
+      </div>
+
+      {/* Profile Overview */}
+      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-forest text-xl font-extrabold text-lime" aria-hidden>
+              {displayName[0]?.toUpperCase() ?? "Z"}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[18px] font-extrabold text-deep">{displayName}</p>
+              <p className="truncate text-[13px] text-ink-muted">{userEmail}</p>
+              {profile?.createdAt && (
+                <p className="mt-0.5 text-[11px] text-ink-subtle">
+                  Member since {new Date(profile.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditing((v) => !v)}>
+              {editing ? "Close" : "Edit profile"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={logout} className="text-danger hover:bg-danger-50 hover:text-danger">
+              Log out
+            </Button>
+          </div>
+        </div>
+
+        {editing && (
+          <form onSubmit={saveProfile} className="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+            <Field label="Display name" htmlFor="prof-name">
+              <Input
+                id="prof-name"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Your name"
+                maxLength={80}
+              />
+            </Field>
+            <Field label="Phone number (optional)" htmlFor="prof-phone">
+              <Input
+                id="prof-phone"
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                placeholder="+91 ..."
+                maxLength={20}
+              />
+            </Field>
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" loading={savingProfile}>
+                Save changes
+              </Button>
+            </div>
+          </form>
+        )}
       </section>
-      <nav className="grid grid-cols-2 gap-3">
-        <Link href="/orders" className="rounded-2xl bg-white p-4 font-semibold hover:shadow-md">
-          📦 My orders
-        </Link>
-        <button onClick={logout} className="rounded-2xl bg-white p-4 text-left font-semibold hover:shadow-md">
-          🚪 Log out
-        </button>
+
+      {/* Quick navigation cards */}
+      <nav className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Account sections">
+        {([
+          { href: "/onboarding", icon: "target", title: "Goals & preferences", sub: "Goals, diet & exclusions" },
+          { href: "/assistant", icon: "sparkles", title: "AI Assistant", sub: "Chat & history", ai: true },
+          { href: "/budget", icon: "wallet", title: "My Budget", sub: "Limits & category spend" },
+          { href: "/restock", icon: "refresh", title: "Restock Reminders", sub: "Cycles & snoozes" },
+          { href: "/orders", icon: "package", title: "My Orders", sub: "History & live tracking" },
+          { href: "/account/hidden-products", icon: "eye-off", title: "Hidden products", sub: "Manage recommendation feedback" },
+          { href: "/checkout", icon: "shopping-bag", title: "Checkout", sub: "Review current cart" },
+        ] as { href: string; icon: IconName; title: string; sub: string; ai?: boolean }[]).map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex items-center gap-3 rounded-2xl border p-4 shadow-[var(--shadow-card)] transition duration-150 ${
+              item.ai
+                ? "border-lavender-200 bg-lavender-50 hover:border-lavender"
+                : "border-line bg-surface hover:border-forest/40"
+            }`}
+          >
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                item.ai ? "bg-lavender-50 text-lavender-700" : "bg-mint text-forest"
+              }`}
+              aria-hidden
+            >
+              <Icon name={item.icon} className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-bold text-ink">{item.title}</p>
+              <p className="truncate text-[12px] text-ink-muted">{item.sub}</p>
+            </div>
+          </Link>
+        ))}
       </nav>
-      <section className="rounded-2xl bg-white p-5">
-        <h2 className="mb-3 font-bold">Saved addresses</h2>
-        {addresses.length === 0 ? (
-          <p className="text-sm text-zinc-500">No addresses yet. You can add one at checkout.</p>
+
+      {/* Saved Addresses */}
+      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-card-title text-deep">Saved addresses</h2>
+          <Badge tone="neutral">{addresses.length}</Badge>
+        </div>
+        {loading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-12 rounded-xl" />
+            <Skeleton className="h-12 rounded-xl" />
+          </div>
+        ) : addresses.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line-strong bg-surface-sunk p-4 text-[13px] text-ink-muted">
+            No saved addresses yet. Add one during checkout.
+          </p>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-line">
             {addresses.map((a) => (
-              <li key={a.id} className="flex items-center justify-between py-2 text-sm">
-                <span>
-                  <b>{a.label}</b> · {a.line1}
-                  {a.area ? `, ${a.area}` : ""}
+              <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+                <span className="min-w-0">
+                  <b className="text-ink">{a.label}</b>
+                  <span className="ml-1.5 text-ink-muted">
+                    {a.line1}
+                    {a.area ? `, ${a.area}` : ""}
+                  </span>
                 </span>
-                <button onClick={() => remove(a.id)} className="text-xs font-semibold text-red-700">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTargetAddr(a)}
+                  className="min-h-8 shrink-0 rounded-lg px-2 text-[12px] font-bold text-danger hover:bg-danger-50"
+                >
                   Delete
                 </button>
               </li>
@@ -78,6 +314,106 @@ export default function AccountPage() {
           </ul>
         )}
       </section>
+
+      {/* Notification Preferences & Timezone */}
+      <section id="notifications" className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-card-title text-deep">Notification preferences</h2>
+            <p className="text-[12px] text-ink-muted">Choose which in-app updates you want to receive. Historical notifications stay intact.</p>
+          </div>
+          <Link href="/notifications" className="text-[12px] font-bold text-forest hover:underline">
+            Open center ›
+          </Link>
+        </div>
+
+        {notifPrefs ? (
+          <div className="space-y-3">
+            {(
+              [
+                { key: "ordersEnabled", label: "Order updates", sub: "Placed, packed, dispatched, delivered & cancelled" },
+                { key: "restockEnabled", label: "Restock reminders", sub: "Items transitioning to due soon or overdue" },
+                { key: "budgetEnabled", label: "Budget alerts", sub: "70%, 90%, and 100% spending threshold alerts" },
+                { key: "systemEnabled", label: "System updates", sub: "Important app-level information" },
+              ] as const
+            ).map((item) => (
+              <label key={item.key} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-canvas px-4 py-3 cursor-pointer">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-ink">{item.label}</p>
+                  <p className="text-[11px] text-ink-muted">{item.sub}</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={notifPrefs[item.key]}
+                  disabled={savingNotifPrefs}
+                  onChange={(e) => updateNotifPref({ [item.key]: e.target.checked })}
+                  className="h-4 w-4 accent-forest"
+                />
+              </label>
+            ))}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+              <div>
+                <p className="text-[13px] font-bold text-ink">Timezone for periods &amp; alerts</p>
+                <p className="text-[11px] text-ink-muted">Controls daily, weekly, and monthly budget &amp; restock boundaries.</p>
+              </div>
+              <select
+                value={notifPrefs.timezone}
+                disabled={savingNotifPrefs}
+                onChange={(e) => updateNotifPref({ timezone: e.target.value })}
+                className="h-9 rounded-xl border border-line bg-white px-3 text-[12px] font-bold text-ink outline-none focus:border-forest"
+                aria-label="User timezone"
+              >
+                {COMMON_TIMEZONES.map((tz) => (
+                  <option key={tz.id} value={tz.id}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <Skeleton className="h-32 rounded-2xl" />
+        )}
+      </section>
+
+      {/* Privacy & Security */}
+      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] space-y-3">
+        <h2 className="text-card-title text-deep">Privacy &amp; Security</h2>
+        <p className="text-[13px] leading-5 text-ink-muted">
+          Passwords are stored with salted scrypt hashing and sessions use HttpOnly cookies in SQLite. Dietary &amp; allergy exclusions are optional and never inferred.
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div>
+            <p className="text-[14px] font-bold text-danger">Delete account</p>
+            <p className="text-[12px] text-ink-muted">Permanently removes your account, goals, budgets, orders, and chat history.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setDeleteAccountOpen(true)} className="border-danger-200 text-danger hover:bg-danger-50">
+            Delete account
+          </Button>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetAddr)}
+        onClose={() => setDeleteTargetAddr(null)}
+        onConfirm={confirmRemoveAddress}
+        title="Delete address?"
+        description={`Remove "${deleteTargetAddr?.label ?? ""}" from your saved delivery addresses?`}
+        confirmLabel="Delete"
+        destructive
+      />
+
+      <ConfirmDialog
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        onConfirm={confirmDeleteAccount}
+        title="Delete your Zuno account?"
+        description="This permanently deletes your profile, saved addresses, goals, budgets, order history, restock reminders, and AI chat history. This cannot be undone."
+        confirmLabel="Permanently delete"
+        destructive
+        loading={deletingAccount}
+      />
     </div>
   );
 }

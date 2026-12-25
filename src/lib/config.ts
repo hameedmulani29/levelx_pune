@@ -1,5 +1,5 @@
-export const APP_NAME = "Tezly";
-export const APP_TAGLINE = "Groceries in minutes";
+export const APP_NAME = "Zuno";
+export const APP_TAGLINE = "Shop Smarter. Live Better.";
 export const CITY = "Hyderabad";
 
 export const PRESET_LOCATIONS = [
@@ -10,6 +10,8 @@ export const PRESET_LOCATIONS = [
   { label: "HITEC City", lat: 17.4474, lng: 78.3762 },
 ] as const;
 
-export const ORDER_SIM_SECONDS = Number(process.env.ORDER_SIM_SECONDS ?? 30);
+const rawSimSeconds = Number(process.env.ORDER_SIM_SECONDS ?? 30);
+export const ORDER_SIM_SECONDS = Number.isFinite(rawSimSeconds) && rawSimSeconds > 0 ? rawSimSeconds : 30;
 
 export const LOCATION_COOKIE = "tz_loc";
+export const SESSION_COOKIE = "zuno_session";

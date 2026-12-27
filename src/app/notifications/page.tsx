@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/providers";
-import { Badge, Button, EmptyState, Notice, Skeleton } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Badge, Button, EmptyState, Notice, PageHeader, Skeleton, buttonClassName } from "@/components/ui";
+import { Tabs } from "@/components/ui-client";
 import type { NotificationCategory, NotificationView } from "@/lib/notifications";
 
 const CATEGORIES: { id: NotificationCategory | "all"; label: string }[] = [
@@ -115,51 +117,35 @@ export default function NotificationsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge tone="brand" className="mb-2">In-app notifications</Badge>
-          <h1 className="text-page-title text-deep">Notification Center</h1>
-          <p className="text-supporting mt-0.5">
+      <PageHeader
+        eyebrow={<Badge tone="brand">In-app notifications</Badge>}
+        title="Notification Center"
+        description={
+          <>
             {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "All caught up"} ·{" "}
             <Link href="/account#notifications" className="font-bold text-forest hover:underline">
               Manage preferences
             </Link>
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <Button variant="outline" size="sm" onClick={markAllRead}>
-            Mark all as read
-          </Button>
-        )}
-      </div>
+          </>
+        }
+        actions={
+          unreadCount > 0 ? (
+            <Button variant="outline" size="sm" onClick={markAllRead}>
+              Mark all as read
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Notification categories">
-          {CATEGORIES.map((c) => {
-            const active = category === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(c.id)}
-                className={`min-h-9 rounded-full border px-3.5 text-[12px] font-bold transition ${
-                  active ? "border-forest bg-mint text-deep" : "border-line bg-white text-ink-secondary hover:border-forest/40"
-                }`}
-              >
-                {c.label}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs tabs={CATEGORIES} value={category} onChange={setCategory} label="Notification categories" />
         <button
           type="button"
           onClick={() => setUnreadOnly((v) => !v)}
           aria-pressed={unreadOnly}
-          className={`min-h-9 rounded-full border px-3.5 text-[12px] font-bold transition ${
-            unreadOnly ? "border-coral bg-coral-50 text-coral-700" : "border-line bg-white text-ink-secondary hover:border-forest/40"
+          className={`min-h-9 rounded-xl border px-3.5 text-[12px] font-bold transition duration-[var(--duration-fast)] ${
+            unreadOnly ? "border-coral-200 bg-coral-50 text-coral-700" : "border-line bg-white text-ink-secondary hover:border-forest/40"
           }`}
         >
           Unread only
@@ -197,7 +183,7 @@ export default function NotificationsPage() {
                 n.read ? "border-line bg-surface" : "border-forest/35 bg-mint/45"
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={n.category === "budget" ? "warning" : n.category === "restock" ? "brand" : "neutral"}>
@@ -211,33 +197,31 @@ export default function NotificationsPage() {
                     {new Date(n.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                   {n.actionUrl && (
                     <Link
                       href={n.actionUrl}
                       onClick={() => !n.read && markRead(n.id)}
-                      className="rounded-lg bg-forest px-3 py-1.5 text-[12px] font-bold text-white hover:bg-deep"
+                      className={buttonClassName("primary", "sm", "h-8 px-3 text-[12px]")}
                     >
                       Open
                     </Link>
                   )}
                   {!n.read && (
-                    <button
-                      type="button"
-                      onClick={() => markRead(n.id)}
-                      className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12px] font-bold text-ink-secondary hover:border-forest/40"
-                    >
+                    <Button variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => markRead(n.id)}>
                       Mark read
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => dismiss(n.id)}
-                    className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-ink-muted hover:bg-surface-sunk hover:text-danger"
-                    aria-label="Dismiss notification"
+                    className="h-8 px-2.5 text-[12px] text-ink-muted hover:text-danger"
+                    aria-label={`Dismiss notification: ${n.title}`}
                   >
+                    <Icon name="x" className="h-3.5 w-3.5" />
                     Dismiss
-                  </button>
+                  </Button>
                 </div>
               </div>
             </li>

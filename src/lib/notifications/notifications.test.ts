@@ -27,7 +27,7 @@ import { GET as listNotifsRoute } from "@/app/api/notifications/route";
 import { createUserRecord } from "../auth";
 import { saveBudget } from "../budget";
 import { keywordSearch, resolveLocation } from "../catalog";
-import { getDb, schema, setTestDatabase } from "../db";
+import { applySchema, getDb, migrateInAppNotificationsSchema, schema, setTestDatabase } from "../db";
 import { seedCatalogue } from "../db/seed-core";
 import { computePeriodBounds } from "../finance/config";
 import { cancelOrder, createPaymentSession, payAndPlaceOrder } from "../orders";
@@ -337,5 +337,140 @@ describe("Phase C3.3 — Lifecycle, Pagination, Preferences & Security", () => {
         }),
       ).allowed,
     ).toBe(false);
+  });
+});
+
+describe("Phase E2 — Legacy in_app_notifications Migration & Conflict Handling", () => {
+  it("rebuilds legacy CHECK schema, preserves all rows & metadata, is idempotent, and rejects invalid categories", () => {
+    const legacy = new Database(":memory:");
+    legacy.pragma("journal_mode = WAL");
+    legacy.pragma("foreign_keys = ON");
+
+    // Seed minimal users table + legacy in_app_notifications with old CHECK constraint
+    legacy.exec(`
+      CREATE TABLE users (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        name TEXT,
+        phone TEXT,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO users (id, email, password_hash, created_at)
+      VALUES ('u1', 'legacy1@example.com', 'salt:hash', '2026-01-01T00:00:00.000Z');
+      INSERT INTO users (id, email, password_hash, created_at)
+      VALUES ('u2', 'legacy2@example.com', 'salt:hash', '2026-01-01T00:00:00.000Z');
+
+      CREATE TABLE in_app_notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK (type IN ('restock','budget','order','goal')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        meta TEXT NOT NULL DEFAULT '{}',
+        read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      INSERT INTO in_app_notifications (id, user_id, type, title, body, meta, read, created_at) VALUES
+        (10, 'u1', 'restock', 'Milk due', 'Buy milk', '{"productId":1}', 0, '2026-01-02T00:00:00.000Z'),
+        (11, 'u1', 'budget', '70% used', 'Budget note', '{"pct":70}', 1, '2026-01-03T00:00:00.000Z'),
+        (12, 'u1', 'order', 'Old order', 'Order note', '{"orderId":5}', 0, '2026-01-04T00:00:00.000Z'),
+        (13, 'u2', 'goal', 'Goal tip', 'Goal note', '{"goalId":"eat_healthier"}', 1, '2026-01-05T00:00:00.000Z');
+    `);
+
+    // Confirm legacy schema rejects 'orders' and 'system' before migration
+    expect(() =>
+      legacy
+        .prepare(
+          `INSERT INTO in_app_notifications (user_id, type, title, body, created_at) VALUES ('u1', 'orders', 't', 'b', '2026-01-06T00:00:00.000Z')`,
+        )
+        .run(),
+    ).toThrow(/CHECK constraint failed/i);
+
+    // Run full schema migration
+    applySchema(legacy);
+
+    // Second run is strictly idempotent
+    expect(migrateInAppNotificationsSchema(legacy)).toEqual({ migrated: false });
+
+    // Verify all 4 legacy rows survived with exact IDs, ownership, read state, timestamps, and non-lossy legacyType
+    const rows = legacy
+      .prepare(`SELECT id, user_id, type, title, meta, read, created_at FROM in_app_notifications ORDER BY id`)
+      .all() as { id: number; user_id: string; type: string; title: string; meta: string; read: number; created_at: string }[];
+
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatchObject({ id: 10, user_id: "u1", type: "restock", read: 0, created_at: "2026-01-02T00:00:00.000Z" });
+    expect(rows[1]).toMatchObject({ id: 11, user_id: "u1", type: "budget", read: 1, created_at: "2026-01-03T00:00:00.000Z" });
+    expect(rows[2]).toMatchObject({ id: 12, user_id: "u1", type: "orders", read: 0, created_at: "2026-01-04T00:00:00.000Z" });
+    expect(JSON.parse(rows[2].meta)).toEqual({ orderId: 5, legacyType: "order" });
+    expect(rows[3]).toMatchObject({ id: 13, user_id: "u2", type: "system", read: 1, created_at: "2026-01-05T00:00:00.000Z" });
+    expect(JSON.parse(rows[3].meta)).toEqual({ goalId: "eat_healthier", legacyType: "goal" });
+
+    // Verify integrity & FK checks
+    expect(legacy.pragma("integrity_check")).toEqual([{ integrity_check: "ok" }]);
+    expect(legacy.pragma("foreign_key_check")).toEqual([]);
+
+    // Swap active DB handle to the migrated legacy DB and verify canonical writes + conflict handling
+    setTestDatabase(legacy);
+
+    const o1 = createNotificationIdempotent({
+      userId: "u1",
+      category: "orders",
+      title: "Order placed",
+      body: "Placed #99",
+      dedupeKey: "order:u1:99:placed",
+    });
+    expect(o1.created).toBe(true);
+    expect(o1.id).toBeGreaterThan(13); // AUTOINCREMENT preserved
+
+    // Duplicate dedupe_key is cleanly ignored
+    const o1Dup = createNotificationIdempotent({
+      userId: "u1",
+      category: "orders",
+      title: "Order placed dup",
+      body: "Dup",
+      dedupeKey: "order:u1:99:placed",
+    });
+    expect(o1Dup.created).toBe(false);
+
+    // System notification persists
+    const s1 = createNotificationIdempotent({
+      userId: "u1",
+      category: "system",
+      title: "System update",
+      body: "Hello",
+      dedupeKey: "sys:u1:1",
+    });
+    expect(s1.created).toBe(true);
+
+    // Invalid category MUST throw at the service layer AND at the DB CHECK layer (never silently dropped)
+    expect(() =>
+      createNotificationIdempotent({
+        userId: "u1",
+        category: "invalid_category" as "system",
+        title: "Bad",
+        body: "Bad",
+        dedupeKey: "bad:u1:1",
+      }),
+    ).toThrow(/Invalid notification category/i);
+    expect(() =>
+      legacy
+        .prepare(
+          `INSERT INTO in_app_notifications (user_id, type, title, body, dedupe_key, created_at)
+           VALUES ('u1', 'invalid_category', 'Bad', 'Bad', 'bad:db:1', '2026-01-07T00:00:00.000Z')
+           ON CONFLICT(dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
+        )
+        .run(),
+    ).toThrow(/CHECK constraint failed/i);
+
+    // ON DELETE CASCADE still works on rebuilt table
+    legacy.prepare(`DELETE FROM users WHERE id = 'u2'`).run();
+    const u2Count = legacy.prepare(`SELECT COUNT(*) as c FROM in_app_notifications WHERE user_id = 'u2'`).get() as { c: number };
+    expect(u2Count.c).toBe(0);
+
+    // Restore clean test DB handle for subsequent tests
+    setTestDatabase(null);
+    legacy.close();
   });
 });

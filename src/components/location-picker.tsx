@@ -4,6 +4,7 @@ import { PRESET_LOCATIONS } from "@/lib/config";
 import { Icon } from "./icons";
 import { useApp } from "./providers";
 import { Sheet } from "./sheet";
+import { Button, Notice } from "./ui";
 
 interface Address {
   id: number;
@@ -63,25 +64,16 @@ export function LocationPicker() {
   return (
     <Sheet open={panel === "location"} onClose={() => openPanel(null)} title="Choose delivery location" subtitle="See live inventory & 10-min ETAs">
       <div className="space-y-5 p-4">
-        <button
-          type="button"
-          onClick={useGps}
-          disabled={busy}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-forest text-sm font-bold text-white shadow-xs transition hover:bg-deep disabled:opacity-60"
-        >
-          <Icon name="map-pin" className="h-4 w-4" />
+        <Button onClick={useGps} disabled={busy} loading={busy} className="w-full">
+          {!busy && <Icon name="map-pin" className="h-4 w-4" />}
           <span>{busy ? "Checking serviceability…" : "Use my current location"}</span>
-        </button>
+        </Button>
 
-        {message && (
-          <p role="status" className="rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm font-medium text-warning">
-            {message}
-          </p>
-        )}
+        {message && <Notice tone="warning">{message}</Notice>}
 
         {addresses.length > 0 && (
           <div>
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">Saved addresses</h3>
+            <h3 className="text-eyebrow mb-2 text-ink-muted">Saved addresses</h3>
             <ul className="space-y-2">
               {addresses.map((a) => (
                 <li key={a.id}>
@@ -89,10 +81,10 @@ export function LocationPicker() {
                     type="button"
                     disabled={busy}
                     onClick={() => choose({ lat: a.lat, lng: a.lng, label: `${a.label} - ${a.line1}`, addressId: a.id })}
-                    className="w-full rounded-xl border border-line bg-white p-3.5 text-left transition hover:border-brand hover:bg-brand-50/40"
+                    className="w-full rounded-xl border border-line bg-surface p-3.5 text-left transition duration-[var(--duration-fast)] hover:border-forest/40 hover:bg-mint/40 disabled:opacity-60"
                   >
-                    <p className="text-sm font-bold text-ink">{a.label}</p>
-                    <p className="mt-0.5 text-xs text-ink-muted">
+                    <p className="text-[14px] font-bold text-ink">{a.label}</p>
+                    <p className="mt-0.5 text-[12px] text-ink-muted">
                       {a.line1}
                       {a.area ? `, ${a.area}` : ""}
                     </p>
@@ -104,7 +96,7 @@ export function LocationPicker() {
         )}
 
         <div>
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">Popular areas (Hyderabad)</h3>
+          <h3 className="text-eyebrow mb-2 text-ink-muted">Popular areas (Hyderabad)</h3>
           <div className="grid grid-cols-2 gap-2">
             {PRESET_LOCATIONS.map((p) => (
               <button
@@ -112,7 +104,7 @@ export function LocationPicker() {
                 type="button"
                 disabled={busy}
                 onClick={() => choose({ ...p })}
-                className="rounded-xl border border-line bg-white p-3 text-left text-sm font-semibold text-ink transition hover:border-brand hover:bg-brand-50/50"
+                className="min-h-12 rounded-xl border border-line bg-surface p-3 text-left text-[13px] font-semibold text-ink transition duration-[var(--duration-fast)] hover:border-forest/40 hover:bg-mint/50 disabled:opacity-60"
               >
                 {p.label}
               </button>

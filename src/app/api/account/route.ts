@@ -10,6 +10,8 @@ export const runtime = "nodejs";
 export async function GET() {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
+  const rl = checkRateLimit(`account-read:${user.id}`, 60, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
 
   const db = getDb();
   const row = db
@@ -48,7 +50,9 @@ export async function PATCH(req: Request) {
   if (body.name !== undefined) patch.name = body.name || null;
   if (body.phone !== undefined) patch.phone = body.phone || null;
 
-  db.update(schema.users).set(patch).where(eq(schema.users.id, user.id)).run();
+  if (Object.keys(patch).length > 0) {
+    db.update(schema.users).set(patch).where(eq(schema.users.id, user.id)).run();
+  }
   const updated = db
     .select({
       id: schema.users.id,

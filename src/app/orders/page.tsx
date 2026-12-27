@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { OrdersList } from "@/components/orders-list";
+import { PageHeader, buttonClassName } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { listOrders } from "@/lib/orders";
 
@@ -12,16 +13,17 @@ export default async function OrdersPage() {
   const orders = await listOrders(user.id);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-page-title text-deep">My Orders</h1>
-          <p className="text-supporting mt-0.5">Track active deliveries or revisit past baskets.</p>
-        </div>
-        <Link href="/" className="text-[13px] font-bold text-forest hover:underline">
-          Continue shopping →
-        </Link>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        eyebrow="Order history"
+        title="My Orders"
+        description="Track active deliveries or revisit past baskets."
+        actions={
+          <Link href="/s" className={buttonClassName("outline", "sm")}>
+            Continue shopping
+          </Link>
+        }
+      />
       <OrdersList orders={orders} />
     </div>
   );

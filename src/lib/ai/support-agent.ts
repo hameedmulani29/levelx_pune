@@ -21,6 +21,7 @@ export function refundDecision(
   order: Pick<OrderView, "status" | "bill" | "deliveredAt">,
   amount: number,
 ): "auto_approved" | "needs_review" {
+  if (!Number.isFinite(amount) || amount < 0) return "needs_review";
   const recent = order.deliveredAt ? Date.now() - new Date(order.deliveredAt).getTime() < 48 * 3600_000 : false;
   return order.status === "delivered" && recent && amount <= Math.min(100, order.bill.itemsTotal)
     ? "auto_approved"
@@ -68,9 +69,9 @@ const supportTools = [
         "equal to the price of those items. Tell the shopper the result exactly as returned.",
       schema: z.object({
         issue_type: z.enum(["missing_item", "damaged_item", "wrong_item", "late_delivery", "quality", "other"]),
-        details: z.string(),
-        affected_items: z.array(z.string()),
-        proposed_refund: z.number().min(0),
+        details: z.string().trim().min(1).max(1000),
+        affected_items: z.array(z.string().trim().min(1).max(120)).max(20),
+        proposed_refund: z.number().min(0).max(500_000),
       }),
     },
   ),

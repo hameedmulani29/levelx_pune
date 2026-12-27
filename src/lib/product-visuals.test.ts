@@ -41,8 +41,9 @@ describe("Phase D1 — Product Visual Mapping & Honesty", () => {
     }
     const stats = getVisualCoverageStats(allNames);
     expect(stats.total).toBe(191);
-    expect(stats.verifiedCount).toBe(0);
-    expect(stats.fallbackCount).toBe(191);
-    expect(getVerifiedProductImage("Toned Milk")).toBeNull();
+    expect(stats.verifiedCount).toBe(6);
+    expect(stats.fallbackCount).toBe(185);
+    expect(getVerifiedProductImage("Toned Milk")).toBe("/products/toned-milk.jpg");
+    expect(getVerifiedProductImage("Unknown Mystery Widget")).toBeNull();
   });
 });

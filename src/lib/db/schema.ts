@@ -343,7 +343,7 @@ export const inAppNotifications = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    type: text("type").notNull(), // 'restock' | 'budget' | 'order' | 'orders' | 'system' | 'goal'
+    type: text("type").notNull(), // canonical: 'restock' | 'orders' | 'budget' | 'system'
     title: text("title").notNull(),
     body: text("body").notNull(),
     meta: text("meta").notNull().default("{}"), // JSON

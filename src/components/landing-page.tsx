@@ -2,7 +2,7 @@ import Link from "next/link";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import { GOAL_DEFINITIONS } from "@/lib/goals-config";
 import { Icon, categoryIconName, goalIconName, type IconName } from "./icons";
-import { Badge, BrandMark, Card } from "./ui";
+import { Badge, BrandMark, Card, ProgressBar, buttonClassName } from "./ui";
 
 const HERO_BASKET = [
   { name: "Toned Milk · 1 L", note: "Goal match · Build muscle", price: "₹56", category: "Dairy" },
@@ -17,7 +17,7 @@ const RECOMMENDATION_PREVIEW = [
 ];
 
 const RESTOCK_PREVIEW = [
-  { name: "Toned Milk · 1 L", last: "Bought 5 days ago", estimate: "Might be running low", confidence: "From past orders", urgent: true, category: "Milk" },
+  { name: "Toned Milk · 1 L", last: "Bought 5 days ago", estimate: "You might be running low", confidence: "From past orders", urgent: true, category: "Milk" },
   { name: "Rolled Oats · 500 g", last: "Bought 11 days ago", estimate: "Est. restock in ~3 days", confidence: "From past orders", urgent: false, category: "Breakfast" },
   { name: "Dishwash Gel · 750 ml", last: "Bought once", estimate: "Still learning your cycle", confidence: "Learning", urgent: false, category: "Cleaning" },
 ];
@@ -36,6 +36,14 @@ const TRUST_POINTS = [
   { title: "In-app updates only", desc: "Notifications appear inside Zuno only. No push messages, email or SMS are sent." },
 ];
 
+const SECTION_LINKS = [
+  { href: "#goals", label: "Goals" },
+  { href: "#budget", label: "Budget" },
+  { href: "#assistant", label: "AI Assistant" },
+  { href: "#restock", label: "Restock" },
+  { href: "#how-it-works", label: "How it works" },
+];
+
 export function LandingPage() {
   const goals = GOAL_DEFINITIONS.filter((g) => g.id !== "custom");
 
@@ -44,76 +52,74 @@ export function LandingPage() {
       {/* Navigation */}
       <nav
         aria-label="Landing page sections"
-        className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-sm"
+        className="sticky top-0 z-20 -mx-4 border-b border-line bg-canvas/95 backdrop-blur-sm sm:-mx-6 lg:-mx-8"
       >
-        <Link href="/" className="inline-flex items-center" aria-label={`${APP_NAME} home`}>
-          <BrandMark size="sm" />
-        </Link>
-        <div className="hidden items-center gap-1 text-[13px] font-semibold text-ink-secondary md:flex">
-          <a href="#goals" className="rounded-lg px-3 py-1.5 transition hover:bg-surface-sunk hover:text-ink">
-            Goals
-          </a>
-          <a href="#budget" className="rounded-lg px-3 py-1.5 transition hover:bg-surface-sunk hover:text-ink">
-            Budget
-          </a>
-          <a href="#assistant" className="rounded-lg px-3 py-1.5 transition hover:bg-surface-sunk hover:text-ink">
-            AI Assistant
-          </a>
-          <a href="#restock" className="rounded-lg px-3 py-1.5 transition hover:bg-surface-sunk hover:text-ink">
-            Restock
-          </a>
-          <a href="#how-it-works" className="rounded-lg px-3 py-1.5 transition hover:bg-surface-sunk hover:text-ink">
-            How it works
-          </a>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <Link href="/" className="inline-flex items-center" aria-label={`${APP_NAME} home`}>
+            <BrandMark size="sm" />
+          </Link>
+          <div className="hidden items-center gap-1 text-[13px] font-semibold text-ink-secondary md:flex">
+            {SECTION_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="rounded-lg px-3 py-1.5 transition duration-[var(--duration-fast)] hover:bg-surface-sunk hover:text-ink"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Link href="/login" className={buttonClassName("ghost", "sm", "h-10 px-3")}>
+              Login
+            </Link>
+            <Link href="/login?mode=signup" className={buttonClassName("primary", "sm", "h-10 px-4")}>
+              Get Started
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/login"
-            className="inline-flex h-10 items-center rounded-xl px-3 text-[13px] font-bold text-ink-secondary transition hover:bg-surface-sunk hover:text-ink"
-          >
-            Login
-          </Link>
-          <Link
-            href="/login?mode=signup"
-            className="inline-flex h-10 items-center rounded-xl bg-forest px-4 text-[13px] font-bold text-white transition duration-150 hover:bg-deep active:scale-[0.98]"
-          >
-            Get Started
-          </Link>
+        {/* Compact mobile section navigation */}
+        <div className="border-t border-line/70 px-4 py-1.5 sm:px-6 md:hidden">
+          <div className="flex items-center gap-1 overflow-x-auto text-[12px] font-semibold text-ink-secondary">
+            {SECTION_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="shrink-0 rounded-lg px-2.5 py-1.5 transition hover:bg-surface-sunk hover:text-ink"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
         </div>
       </nav>
 
-      <div className="space-y-20 pt-10 sm:space-y-28 sm:pt-14">
+      <div className="space-y-16 pt-8 sm:space-y-24 sm:pt-12">
         {/* Hero */}
-        <section id="top" className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-6">
+        <section id="top" className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
+          <div className="space-y-5">
             <Badge tone="brand" className="px-3 py-1 text-[12px]">
               Goal-based AI shopping companion
             </Badge>
-            <h1 className="text-[2.5rem] font-extrabold leading-[1.05] tracking-tight text-deep sm:text-[3.4rem]">
+            <h1 className="text-[2.25rem] font-extrabold leading-[1.05] tracking-tight text-deep sm:text-[3.25rem]">
               Shop Smarter.
               <br />
               Live Better.
             </h1>
-            <p className="max-w-xl text-[16px] leading-7 text-ink-muted sm:text-[17px]">
+            <p className="max-w-xl text-[15px] leading-7 text-ink-muted sm:text-[16px]">
               {APP_NAME} turns your lifestyle goals and budget into a personal shopping plan. Discover relevant products,
               spend with intention, and get honest reminders before everyday essentials run low.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/login?mode=signup"
-                className="inline-flex h-[50px] items-center justify-center gap-2 rounded-xl bg-forest px-7 text-[15px] font-bold text-white shadow-xs transition duration-150 hover:bg-deep active:scale-[0.98]"
-              >
+              <Link href="/login?mode=signup" className={buttonClassName("primary", "lg", "px-7")}>
                 Get Started
                 <Icon name="arrow-right" className="h-4 w-4" />
               </Link>
-              <Link
-                href="/login"
-                className="inline-flex h-[50px] items-center justify-center rounded-xl border border-line-strong bg-white px-6 text-[15px] font-bold text-ink transition duration-150 hover:border-forest hover:bg-mint/50"
-              >
-                Login
-              </Link>
+              <a href="#how-it-works" className={buttonClassName("outline", "lg")}>
+                Explore how it works
+              </a>
             </div>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-[13px] font-semibold text-ink-secondary">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-[13px] font-semibold text-ink-secondary">
               {["Goal-first recommendations", "Deterministic ₹ budget tracking", "Verified store catalog only"].map((item) => (
                 <li key={item} className="inline-flex items-center gap-1.5">
                   <Icon name="check" className="h-3.5 w-3.5 text-forest" />
@@ -125,12 +131,14 @@ export function LandingPage() {
 
           {/* Smart plan preview */}
           <div className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card-hover)] sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Illustrative preview</p>
+                <p className="text-eyebrow text-ink-muted">Illustrative preview</p>
                 <p className="text-card-title text-deep">Your Zuno plan for the week</p>
               </div>
-              <Badge tone="brand" className="shrink-0 whitespace-nowrap">Weekly ₹800</Badge>
+              <Badge tone="brand" className="shrink-0 whitespace-nowrap">
+                Weekly ₹800
+              </Badge>
             </div>
 
             <div className="mb-4 flex flex-wrap gap-1.5">
@@ -167,9 +175,7 @@ export function LandingPage() {
                 <span className="font-semibold text-ink-secondary">Weekly budget used</span>
                 <span className="font-extrabold tabular-nums text-deep">₹275 of ₹800</span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-sunk" aria-hidden>
-                <div className="h-full w-[34%] rounded-full bg-forest" />
-              </div>
+              <ProgressBar value={34} label="Weekly budget used (illustrative preview)" size="sm" className="mt-2" />
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-lavender-200 bg-lavender-50 px-3 py-2">
@@ -183,7 +189,7 @@ export function LandingPage() {
         </section>
 
         {/* Goal selection preview */}
-        <section id="goals" className="scroll-mt-20 space-y-6">
+        <section id="goals" className="scroll-mt-28 space-y-5">
           <div className="max-w-2xl space-y-2">
             <Badge tone="brand">Goal-based shopping</Badge>
             <h2 className="text-page-title text-deep">Your goals shape every recommendation.</h2>
@@ -224,7 +230,7 @@ export function LandingPage() {
         </section>
 
         {/* Product recommendation preview */}
-        <section id="picks" className="grid items-center gap-8 lg:grid-cols-2">
+        <section id="picks" className="grid scroll-mt-28 items-center gap-8 lg:grid-cols-2">
           <div className="space-y-4">
             <Badge tone="brand">Personalized recommendations</Badge>
             <h2 className="text-page-title text-deep">Products that fit your goals, not random upsells.</h2>
@@ -247,7 +253,7 @@ export function LandingPage() {
           </div>
           <div className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Illustrative preview</p>
+              <p className="text-eyebrow text-ink-muted">Illustrative preview</p>
               <Badge tone="brand">Matched to goals</Badge>
             </div>
             <ul className="space-y-2.5">
@@ -276,10 +282,10 @@ export function LandingPage() {
         </section>
 
         {/* Budget intelligence */}
-        <section id="budget" className="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2">
+        <section id="budget" className="grid scroll-mt-28 items-center gap-8 lg:grid-cols-2">
           <div className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 lg:order-1">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Illustrative budget view</p>
+              <p className="text-eyebrow text-ink-muted">Illustrative budget view</p>
               <Badge tone="neutral">Monthly plan</Badge>
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -294,9 +300,7 @@ export function LandingPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-surface-sunk" aria-hidden>
-              <div className="h-full w-[58%] rounded-full bg-forest" />
-            </div>
+            <ProgressBar value={58} label="Monthly budget used (illustrative preview)" className="mt-4" />
             <p className="mt-2.5 text-[12px] text-ink-muted">58% used · Calculated from your completed orders.</p>
             <div className="mt-4 space-y-2.5">
               {[
@@ -309,9 +313,7 @@ export function LandingPage() {
                     <span>{row.label}</span>
                     <span className="tabular-nums">{row.pct}%</span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunk" aria-hidden>
-                    <div className="h-full rounded-full bg-forest/70" style={{ width: `${row.pct}%` }} />
-                  </div>
+                  <ProgressBar value={row.pct} label={`${row.label} spending (illustrative preview)`} size="sm" className="mt-1" />
                 </div>
               ))}
             </div>
@@ -341,7 +343,7 @@ export function LandingPage() {
         </section>
 
         {/* AI shopping assistant */}
-        <section id="assistant" className="grid scroll-mt-20 items-center gap-8 rounded-panel border border-lavender-200 bg-lavender-50 p-6 sm:p-10 lg:grid-cols-2">
+        <section id="assistant" className="grid scroll-mt-28 items-center gap-8 rounded-panel border border-lavender-200 bg-lavender-50 p-6 sm:p-10 lg:grid-cols-2">
           <div className="space-y-4">
             <Badge tone="ai">
               <Icon name="sparkles" className="h-3 w-3" />
@@ -394,7 +396,7 @@ export function LandingPage() {
         </section>
 
         {/* Smart restock */}
-        <section id="restock" className="grid scroll-mt-20 items-center gap-8 lg:grid-cols-2">
+        <section id="restock" className="grid scroll-mt-28 items-center gap-8 lg:grid-cols-2">
           <div className="space-y-4">
             <Badge tone="brand">Smart restock</Badge>
             <h2 className="text-page-title text-deep">Know when essentials might run low.</h2>
@@ -417,7 +419,7 @@ export function LandingPage() {
           </div>
           <div className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Illustrative restock view</p>
+              <p className="text-eyebrow text-ink-muted">Illustrative restock view</p>
               <Badge tone="neutral">Estimates</Badge>
             </div>
             <ul className="space-y-2.5">
@@ -453,7 +455,7 @@ export function LandingPage() {
         </section>
 
         {/* How Zuno works */}
-        <section id="how-it-works" className="scroll-mt-20 space-y-6">
+        <section id="how-it-works" className="scroll-mt-28 space-y-5">
           <div className="max-w-xl space-y-2">
             <Badge tone="brand">How it works</Badge>
             <h2 className="text-page-title text-deep">Four simple steps to calmer shopping.</h2>
@@ -475,7 +477,7 @@ export function LandingPage() {
         </section>
 
         {/* Trust and privacy */}
-        <section className="space-y-6">
+        <section className="space-y-5">
           <div className="max-w-xl space-y-2">
             <Badge tone="brand">
               <Icon name="shield" className="h-3 w-3" />
@@ -499,15 +501,12 @@ export function LandingPage() {
             <h2 className="text-page-title">Ready to shop with a plan?</h2>
             <p className="text-[15px] leading-6 text-white/85">Start with your goals. Let {APP_NAME} help with the rest.</p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
-              <Link
-                href="/login?mode=signup"
-                className="inline-flex h-[50px] items-center justify-center rounded-xl bg-lime px-8 text-[15px] font-extrabold text-deep transition duration-150 hover:bg-lime-hover active:scale-[0.98]"
-              >
+              <Link href="/login?mode=signup" className={buttonClassName("lime", "lg", "px-8")}>
                 Get Started
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-[50px] items-center justify-center rounded-xl border border-white/25 px-6 text-[15px] font-bold text-white transition duration-150 hover:bg-white/10"
+                className={buttonClassName("ghost", "lg", "border border-white/25 text-white hover:bg-white/10 hover:text-white")}
               >
                 Login
               </Link>
@@ -527,26 +526,18 @@ export function LandingPage() {
             <div>
               <h3 className="mb-3 text-[13px] font-bold text-ink">Product</h3>
               <ul className="space-y-2 text-[13px] text-ink-muted">
-                <li>
-                  <a href="#goals" className="transition hover:text-forest">
-                    Goals
-                  </a>
-                </li>
-                <li>
-                  <a href="#budget" className="transition hover:text-forest">
-                    Budget intelligence
-                  </a>
-                </li>
-                <li>
-                  <a href="#assistant" className="transition hover:text-forest">
-                    AI Assistant
-                  </a>
-                </li>
-                <li>
-                  <a href="#restock" className="transition hover:text-forest">
-                    Smart restock
-                  </a>
-                </li>
+                {[
+                  { href: "#goals", label: "Goals" },
+                  { href: "#budget", label: "Budget intelligence" },
+                  { href: "#assistant", label: "AI Assistant" },
+                  { href: "#restock", label: "Smart restock" },
+                ].map((l) => (
+                  <li key={l.href}>
+                    <a href={l.href} className="transition hover:text-forest">
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
               </ul>
             </div>
             <div>

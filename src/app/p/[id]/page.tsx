@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/icons";
 import { AddButton, ProductRail } from "@/components/product";
 import { ProductVisual } from "@/components/product-visual";
-import { Badge, Notice } from "@/components/ui";
+import { Badge, Notice, buttonClassName } from "@/components/ui";
 import { getCategories, getLocation, getProduct, similarProducts } from "@/lib/catalog";
 import { matchesDiet } from "@/lib/goals-config";
 import { getVerifiedProductImage } from "@/lib/product-visuals";
@@ -24,10 +25,33 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const isLikelyVeg = matchesDiet({ name: product.name, brand: product.brand, tags: product.tags }, "veg", []);
 
   return (
-    <div className="space-y-12">
-      <div className="grid gap-8 rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8 md:grid-cols-2">
-        <div className="space-y-2">
-          <ProductVisual name={product.name} emoji={product.emoji} size="hero" priority />
+    <div className="space-y-8 sm:space-y-10">
+      <nav className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-ink-muted" aria-label="Breadcrumb">
+        <Link href="/" className="transition hover:text-forest">
+          Home
+        </Link>
+        <Icon name="chevron-right" className="h-3 w-3" />
+        <Link href="/s" className="transition hover:text-forest">
+          Shop
+        </Link>
+        {parent && category && (
+          <>
+            <Icon name="chevron-right" className="h-3 w-3" />
+            <Link href={`/cn/${parent.slug}/${category.id}`} className="transition hover:text-forest">
+              {category.name}
+            </Link>
+          </>
+        )}
+        <Icon name="chevron-right" className="h-3 w-3" />
+        <span className="text-ink">{product.name}</span>
+      </nav>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
+        {/* Visual */}
+        <div className="space-y-2.5 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-panel border border-line bg-surface p-4 shadow-[var(--shadow-card)] sm:p-6">
+            <ProductVisual name={product.name} emoji={product.emoji} size="hero" priority />
+          </div>
           {!hasVerifiedPhoto && (
             <p className="text-center text-[11px] font-medium text-ink-subtle">
               Product icon preview · verified packaging photo pending
@@ -35,53 +59,41 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
-        <div className="flex flex-col">
-          <nav className="mb-3 text-[12px] font-semibold text-ink-muted" aria-label="Breadcrumb">
-            <Link href="/" className="hover:text-forest">Home</Link>
-            {parent && category && (
-              <>
-                {" / "}
-                <Link href={`/cn/${parent.slug}/${category.id}`} className="hover:text-forest">
-                  {category.name}
-                </Link>
-              </>
-            )}
-            {" / "}
-            <span className="text-ink">{product.name}</span>
-          </nav>
-
-          <p className="text-[12px] font-extrabold uppercase tracking-wider text-forest">{product.brand}</p>
+        {/* Details */}
+        <div className="flex min-w-0 flex-col">
+          <p className="text-eyebrow text-forest">{product.brand}</p>
           <h1 className="text-page-title mt-1 text-deep">{product.name}</h1>
 
-          {loc?.etaMinutes && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {loc?.etaMinutes && (
               <Badge tone="brand">
                 <span className="h-1.5 w-1.5 rounded-full bg-forest" aria-hidden />
                 Delivery in ~{loc.etaMinutes} minutes
               </Badge>
-              {!isLikelyVeg && <Badge tone="neutral">Non-veg item</Badge>}
-            </div>
-          )}
+            )}
+            {!isLikelyVeg && <Badge tone="neutral">Non-veg item</Badge>}
+            {category && <Badge tone="neutral">{category.name}</Badge>}
+          </div>
 
           {!loc?.storeId ? (
             <Notice tone="warning" className="mt-6">
               Set your delivery location to see live price and stock availability.
             </Notice>
           ) : variants.length === 0 ? (
-            <p className="mt-6 rounded-2xl border border-line bg-surface-sunk p-4 text-[14px] font-medium text-ink-muted">
+            <Notice tone="warning" className="mt-6">
               Currently not stocked at your nearest store.
-            </p>
+            </Notice>
           ) : (
             <div className="mt-6 space-y-2.5">
-              <p className="text-[12px] font-bold uppercase tracking-wider text-ink-muted">Select pack size</p>
+              <p className="text-eyebrow text-ink-muted">Select pack size</p>
               {variants.map((v) => {
                 const off = v.mrp > v.price ? Math.round(((v.mrp - v.price) / v.mrp) * 100) : 0;
                 return (
                   <div
                     key={v.variantId}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface-sunk/60 p-3.5 transition duration-150 hover:border-forest/40"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 shadow-[var(--shadow-card)] transition duration-150 hover:border-forest/35 sm:flex-nowrap sm:p-4"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[14px] font-bold text-ink">{v.unit}</p>
                       <p className="mt-0.5 flex flex-wrap items-baseline gap-2">
                         <span className="text-[18px] font-extrabold tabular-nums text-deep">₹{v.price}</span>
@@ -92,7 +104,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                           </>
                         )}
                       </p>
-                      <p className="text-[11px] text-ink-muted">Inclusive of all taxes</p>
+                      <p className="mt-0.5 text-[11px] text-ink-muted">
+                        Inclusive of all taxes · {v.stock > 0 ? (v.stock <= 3 ? `Only ${v.stock} left` : "In stock") : "Out of stock"}
+                      </p>
                     </div>
                     <AddButton card={v} size="lg" />
                   </div>
@@ -101,22 +115,35 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          <div className="mt-8 space-y-3 border-t border-line pt-6 text-[14px]">
+          <div className="mt-8 space-y-3 border-t border-line pt-6">
             <h2 className="text-card-title text-deep">Product details</h2>
-            <p className="leading-6 text-ink-secondary">{product.description}</p>
+            <p className="text-[14px] leading-6 text-ink-secondary">{product.description}</p>
             {attrs.length > 0 && (
               <dl className="grid grid-cols-2 gap-3 pt-2">
                 {attrs.map(([k, v]) => (
-                  <div key={k} className="rounded-xl bg-surface-sunk p-3">
+                  <div key={k} className="rounded-xl border border-line bg-surface-sunk p-3">
                     <dt className="text-[11px] font-bold uppercase tracking-wide text-ink-muted">
                       {k.replace(/_/g, " ")}
                     </dt>
-                    <dd className="mt-0.5 font-semibold text-ink">{String(v)}</dd>
+                    <dd className="mt-0.5 text-[14px] font-semibold text-ink">{String(v)}</dd>
                   </div>
                 ))}
               </dl>
             )}
           </div>
+
+          {loc?.storeId && (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link href="/s" className={buttonClassName("ghost", "sm")}>
+                <Icon name="arrow-right" className="h-3.5 w-3.5 rotate-180" />
+                Continue shopping
+              </Link>
+              <Link href="/assistant" className={buttonClassName("ai", "sm")}>
+                <Icon name="sparkles" className="h-3.5 w-3.5" />
+                Ask AI about this basket
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 

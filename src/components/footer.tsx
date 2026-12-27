@@ -5,7 +5,7 @@ import { BrandMark } from "./ui";
 export function Footer() {
   return (
     <footer className="mt-16 border-t border-line bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12">
+      <div className="mx-auto max-w-7xl px-4 pb-28 pt-12 sm:px-6 md:pb-12 lg:px-8">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <Link href="/" className="inline-flex">
@@ -28,22 +28,22 @@ export function Footer() {
             <h3 className="mb-3 text-sm font-bold text-ink">Shop</h3>
             <ul className="space-y-2 text-sm text-ink-muted">
               <li>
-                <Link href="/s?q=milk" className="transition hover:text-brand-700">
+                <Link href="/s?q=milk" className="transition duration-[var(--duration-fast)] hover:text-deep">
                   Milk &amp; Dairy
                 </Link>
               </li>
               <li>
-                <Link href="/s?q=fruits" className="transition hover:text-brand-700">
+                <Link href="/s?q=fruits" className="transition duration-[var(--duration-fast)] hover:text-deep">
                   Fruits &amp; Vegetables
                 </Link>
               </li>
               <li>
-                <Link href="/s?q=snacks" className="transition hover:text-brand-700">
+                <Link href="/s?q=snacks" className="transition duration-[var(--duration-fast)] hover:text-deep">
                   Snacks &amp; Beverages
                 </Link>
               </li>
               <li>
-                <Link href="/s?q=breakfast" className="transition hover:text-brand-700">
+                <Link href="/s?q=breakfast" className="transition duration-[var(--duration-fast)] hover:text-deep">
                   Breakfast Essentials
                 </Link>
               </li>

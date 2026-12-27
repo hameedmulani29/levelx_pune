@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/components/icons";
 import { ProductVisual } from "@/components/product-visual";
 import { useApp } from "@/components/providers";
-import { Badge, Button, EmptyState, Notice, Skeleton } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ui-client";
 
 interface HiddenItem {
@@ -130,41 +131,40 @@ export default function HiddenProductsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <nav className="mb-2 text-[12px] font-semibold text-ink-muted" aria-label="Breadcrumb">
-            <Link href="/account" className="hover:text-forest">Profile &amp; Settings</Link>
-            {" / "}
-            <span className="text-ink">Hidden products</span>
-          </nav>
-          <h1 className="text-page-title text-deep">Hidden Recommendations</h1>
-          <p className="text-supporting mt-0.5">
-            Products you dismissed or deprioritized. Restoring makes them eligible again — search always shows them.
-          </p>
-        </div>
-        {items.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => setRestoreAllOpen(true)}>
-            Restore all ({items.length})
-          </Button>
-        )}
-      </div>
+    <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
+      <nav className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-ink-muted" aria-label="Breadcrumb">
+        <Link href="/account" className="transition hover:text-forest">
+          Profile &amp; Settings
+        </Link>
+        <Icon name="chevron-right" className="h-3 w-3" />
+        <span className="text-ink">Hidden products</span>
+      </nav>
+
+      <PageHeader
+        eyebrow={<Badge tone="brand">Recommendation feedback</Badge>}
+        title="Hidden Recommendations"
+        description="Products you dismissed or deprioritized. Restoring makes them eligible again — search always shows them."
+        actions={
+          items.length > 0 ? (
+            <Button variant="outline" size="sm" onClick={() => setRestoreAllOpen(true)}>
+              Restore all ({items.length})
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && (
-        <Notice tone="danger">
-          {error}{" "}
-          <button type="button" onClick={load} className="ml-2 font-bold underline">
-            Retry
-          </button>
-        </Notice>
+        <ErrorState title="Hidden products unavailable" description={error}>
+          <Button onClick={load}>Try again</Button>
+        </ErrorState>
       )}
 
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-24 rounded-2xl" />
-          <Skeleton className="h-24 rounded-2xl" />
+        <div className="space-y-3" role="status" aria-label="Loading hidden products">
+          <Skeleton className="h-24 rounded-panel" />
+          <Skeleton className="h-24 rounded-panel" />
         </div>
-      ) : items.length === 0 ? (
+      ) : error ? null : items.length === 0 ? (
         <EmptyState
           icon="sparkles"
           title="No hidden recommendations"
@@ -172,57 +172,54 @@ export default function HiddenProductsPage() {
           action={{ label: "Back to recommendations", href: "/" }}
         />
       ) : (
-        <ul className="space-y-3">
-          {items.map((item) => {
-            const busy = restoringIds.has(item.productId);
-            const isExcluded = item.effect === "excluded";
-            return (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                  <ProductVisual name={item.productName} emoji={item.emoji} size="sm" dimmed={!item.productExists} />
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {item.productExists ? (
-                        <Link href={`/p/${item.productId}`} className="truncate text-[14px] font-bold text-deep hover:underline">
-                          {item.productName}
-                        </Link>
-                      ) : (
-                        <span className="truncate text-[14px] font-bold text-ink-muted">{item.productName}</span>
-                      )}
-                      <Badge tone={isExcluded ? "danger" : "warning"}>
-                        {isExcluded ? "Excluded" : "Ranked lower"}
-                      </Badge>
-                    </div>
-                    <p className="text-[12px] text-ink-muted">
-                      {[item.brand, item.unit].filter(Boolean).join(" · ")}
-                      {item.brand || item.unit ? " · " : ""}
-                      Reason: <b className="text-ink-secondary">{FEEDBACK_REASON_LABELS[item.feedbackType] ?? item.feedbackType}</b>
-                    </p>
-                    {item.reason && (
-                      <p className="text-[11px] text-ink-secondary">“{item.reason}”</p>
-                    )}
-                    <p className="text-[11px] text-ink-subtle">
-                      Updated {new Date(item.updatedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => restoreOne(item)}
+        <>
+          <Notice tone="info" className="text-[13px]">
+            Feedback only changes personalized recommendations. Search results still show these products.
+          </Notice>
+          <ul className="space-y-3">
+            {items.map((item) => {
+              const busy = restoringIds.has(item.productId);
+              const isExcluded = item.effect === "excluded";
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-surface p-4 shadow-[var(--shadow-card)]"
                 >
-                  {busy ? "Restoring…" : "Restore"}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <ProductVisual name={item.productName} emoji={item.emoji} size="sm" dimmed={!item.productExists} />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.productExists ? (
+                          <Link href={`/p/${item.productId}`} className="truncate text-[14px] font-bold text-deep hover:underline">
+                            {item.productName}
+                          </Link>
+                        ) : (
+                          <span className="truncate text-[14px] font-bold text-ink-muted">{item.productName}</span>
+                        )}
+                        <Badge tone={isExcluded ? "danger" : "warning"}>
+                          {isExcluded ? "Excluded" : "Ranked lower"}
+                        </Badge>
+                      </div>
+                      <p className="text-[12px] text-ink-muted">
+                        {[item.brand, item.unit].filter(Boolean).join(" · ")}
+                        {item.brand || item.unit ? " · " : ""}
+                        Reason: <b className="text-ink-secondary">{FEEDBACK_REASON_LABELS[item.feedbackType] ?? item.feedbackType}</b>
+                      </p>
+                      {item.reason && <p className="text-[11px] text-ink-secondary">“{item.reason}”</p>}
+                      <p className="text-[11px] text-ink-subtle">
+                        Updated {new Date(item.updatedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button variant="outline" size="sm" loading={busy} disabled={busy} onClick={() => restoreOne(item)}>
+                    {busy ? "Restoring…" : "Restore"}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       <ConfirmDialog

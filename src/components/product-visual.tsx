@@ -33,19 +33,19 @@ export function ProductVisual({
 
   const sizeClass =
     size === "sm"
-      ? "h-10 w-10 rounded-lg text-xl"
+      ? "h-11 w-11 rounded-xl text-xl"
       : size === "hero"
-        ? "aspect-square w-full rounded-2xl text-[7rem] sm:text-[9rem]"
-        : "aspect-square w-full rounded-xl text-[3.1rem] sm:text-[3.5rem]";
+        ? "aspect-square w-full rounded-[1.5rem] text-[7rem] sm:text-[9rem]"
+        : "aspect-square w-full rounded-[0.9rem] text-[3.1rem] sm:text-[3.5rem]";
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-line/60 transition duration-150 ${surface} ${sizeClass} ${
-        dimmed ? "opacity-45 grayscale" : ""
-      } ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-line/70 transition duration-200 ${
+        showImage ? "bg-[#F5F7F0]" : surface
+      } ${sizeClass} ${dimmed ? "opacity-45 grayscale" : ""} ${className}`}
     >
       {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
+        // eslint-disable-next-line @next/next/no-img-element -- local verified studio assets served from public/products/
         <img
           src={verifiedSrc!}
           alt={name}
@@ -53,11 +53,11 @@ export function ProductVisual({
           decoding="async"
           fetchPriority={priority ? "high" : "auto"}
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-contain p-2 transition-transform duration-150 group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-300 ease-[var(--ease-standard)] group-hover:scale-[1.04]"
         />
       ) : (
         <span
-          className="select-none transition-transform duration-150 group-hover:scale-105"
+          className="select-none transition-transform duration-200 ease-[var(--ease-standard)] group-hover:scale-105"
           role="img"
           aria-label={name}
         >

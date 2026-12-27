@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Icon } from "./icons";
 import { ProductVisual } from "./product-visual";
 import { EmptyState, OrderStatusPill } from "./ui";
+import { Tabs } from "./ui-client";
 import type { OrderStatus } from "@/lib/types";
 
 interface OrderSummary {
@@ -44,24 +46,7 @@ export function OrdersList({ orders }: { orders: OrderSummary[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter orders by status">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === t.id}
-            onClick={() => setFilter(t.id)}
-            className={`min-h-9 rounded-full border px-4 text-[12px] font-bold transition duration-150 ${
-              filter === t.id
-                ? "border-forest bg-mint text-deep"
-                : "border-line bg-white text-ink-secondary hover:border-forest/40"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={filter} onChange={setFilter} label="Filter orders by status" />
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -76,7 +61,7 @@ export function OrdersList({ orders }: { orders: OrderSummary[] }) {
             <li key={o.id}>
               <Link
                 href={`/orders/${o.id}`}
-                className="block rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] transition duration-150 hover:-translate-y-0.5 hover:border-forest/40 hover:shadow-[var(--shadow-card-hover)]"
+                className="block rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] transition duration-150 hover:-translate-y-0.5 hover:border-forest/35 hover:shadow-[var(--shadow-card-hover)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-extrabold text-deep">Order #{o.id}</span>
@@ -93,16 +78,18 @@ export function OrdersList({ orders }: { orders: OrderSummary[] }) {
                     </span>
                   ))}
                   {o.items.length > 8 && (
-                    <span className="flex h-9 items-center justify-center rounded-xl bg-surface-sunk px-2.5 text-[12px] font-bold text-ink-muted">
+                    <span className="flex h-10 items-center justify-center rounded-lg bg-surface-sunk px-2.5 text-[12px] font-bold text-ink-muted">
                       +{o.items.length - 8}
                     </span>
                   )}
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
                   <p className="truncate text-[12px] text-ink-muted">
                     {o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}
                   </p>
-                  <span className="shrink-0 text-[12px] font-bold text-forest">View details ›</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-forest">
+                    View details <Icon name="chevron-right" className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </Link>
             </li>

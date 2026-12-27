@@ -305,6 +305,27 @@ describe("Phase A — CSRF / Origin Validation", () => {
     expect(validateRequestOrigin(invalid, env)).toEqual({ allowed: false, reason: "untrusted_origin" });
   });
 
+  it("allows any localhost port in development, but not in production", () => {
+    const devEnv = { NODE_ENV: "development" };
+    const devRequest = new Request("http://localhost:63172/api/auth/signup", {
+      method: "POST",
+      headers: { origin: "http://localhost:63172" },
+    });
+    expect(validateRequestOrigin(devRequest, devEnv)).toEqual({ allowed: true });
+
+    const devExternal = new Request("http://localhost:63172/api/auth/signup", {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(validateRequestOrigin(devExternal, devEnv)).toEqual({ allowed: false, reason: "untrusted_origin" });
+
+    const prodRequest = new Request("http://localhost:63172/api/auth/signup", {
+      method: "POST",
+      headers: { origin: "http://localhost:63172" },
+    });
+    expect(validateRequestOrigin(prodRequest, env)).toEqual({ allowed: false, reason: "untrusted_origin" });
+  });
+
   it("does not blindly trust spoofed Host headers", () => {
     const spoofed = new Request("https://evil.example/api/budget", {
       method: "PUT",

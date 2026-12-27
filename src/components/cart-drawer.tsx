@@ -2,10 +2,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PricedCart, ProductCard } from "@/lib/types";
+import { Icon } from "./icons";
 import { rupees, useApp, useCart } from "./providers";
 import { ProductVisual } from "./product-visual";
 import { Sheet } from "./sheet";
-import { EmptyState, Notice } from "./ui";
+import { Button, Checkbox, EmptyState, Notice, ProgressBar, Skeleton, buttonClassName } from "./ui";
 
 interface Substitute {
   card: ProductCard;
@@ -116,13 +117,15 @@ export function CartDrawer() {
               openPanel(null);
               router.push("/checkout");
             }}
-            className="flex h-12 w-full items-center justify-between rounded-xl bg-brand px-4 font-semibold text-white shadow-xs transition hover:bg-brand-hover"
+            className={buttonClassName("primary", "lg", "w-full justify-between px-4")}
           >
             <span className="flex flex-col items-start leading-tight">
-              <span className="text-base font-bold tabular-nums">{rupees(bill.grandTotal)}</span>
+              <span className="text-[16px] font-extrabold tabular-nums">{rupees(bill.grandTotal)}</span>
               <span className="text-[10px] font-semibold uppercase tracking-wider opacity-90">Total to pay</span>
             </span>
-            <span className="text-sm font-bold">Proceed to checkout ›</span>
+            <span className="inline-flex items-center gap-1 text-[14px] font-bold">
+              Proceed to checkout <Icon name="chevron-right" className="h-4 w-4" />
+            </span>
           </button>
         ) : null
       }
@@ -148,50 +151,51 @@ export function CartDrawer() {
       ) : (
         <div className="space-y-3 p-3">
           {priceError && (
-            <Notice tone="danger" className="flex items-center justify-between gap-2 text-xs">
-              <span>{priceError}</span>
-              <button type="button" onClick={price} className="shrink-0 font-bold underline">
-                Retry
-              </button>
+            <Notice tone="danger" className="text-[13px]">
+              <span className="flex items-center justify-between gap-2">
+                <span>{priceError}</span>
+                <button type="button" onClick={price} className="shrink-0 font-bold underline">
+                  Retry
+                </button>
+              </span>
             </Notice>
           )}
 
           {/* Free delivery progress bar */}
           {bill && !bill.deliveryFeeWaived && bill.itemsTotal > 0 && bill.itemsTotal < FREE_DELIVERY_THRESHOLD && (
-            <div className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs text-brand-700">
+            <div className="rounded-xl border border-brand-200 bg-mint/70 px-3.5 py-3 text-[12px] text-deep">
               <p className="font-medium">
                 Add items worth <b>{rupees(FREE_DELIVERY_THRESHOLD - bill.itemsTotal)}</b> more for <b>FREE delivery</b>.
               </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-100" aria-hidden>
-                <div className="h-full rounded-full bg-brand transition-all duration-300" style={{ width: `${freePct}%` }} />
-              </div>
+              <ProgressBar value={freePct} label="Free delivery progress" size="sm" className="mt-2 bg-white/70" />
             </div>
           )}
 
-          <section className="rounded-2xl border border-line bg-white p-4">
-            <div className="mb-3 flex items-center justify-between">
+          <section className="rounded-2xl border border-line bg-surface p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-bold text-ink">Delivery in {location.etaMinutes ?? "—"} minutes</p>
-                <p className="text-xs text-ink-muted">
+                <p className="text-[14px] font-bold text-ink">Delivery in {location.etaMinutes ?? "—"} minutes</p>
+                <p className="text-[12px] text-ink-muted">
                   Shipment of {cart.count} item{cart.count > 1 ? "s" : ""}
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   cart.clear();
                   notify("Cart cleared");
                 }}
-                className="min-h-8 rounded-lg px-2 text-xs font-semibold text-ink-muted transition hover:bg-danger-50 hover:text-danger"
+                className="h-8 px-2 text-[12px] text-ink-muted hover:bg-danger-50 hover:text-danger"
               >
                 Clear
-              </button>
+              </Button>
             </div>
 
             {loading && !bill ? (
-              <div className="space-y-3 py-2">
-                <div className="skeleton h-12 rounded-xl" />
-                <div className="skeleton h-12 rounded-xl" />
+              <div className="space-y-3 py-2" role="status" aria-label="Updating cart">
+                <Skeleton className="h-12 rounded-xl" />
+                <Skeleton className="h-12 rounded-xl" />
               </div>
             ) : (
               <ul className="divide-y divide-line">
@@ -199,12 +203,12 @@ export function CartDrawer() {
                   <li key={l.variantId} className="flex items-center gap-3 py-2.5">
                     <ProductVisual name={l.name} emoji={l.emoji} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-ink">{l.name}</p>
-                      <p className="text-xs text-ink-muted">{l.unit}</p>
-                      <p className="mt-0.5 text-sm font-bold tabular-nums text-ink">
+                      <p className="truncate text-[13px] font-semibold text-ink">{l.name}</p>
+                      <p className="text-[11px] text-ink-muted">{l.unit}</p>
+                      <p className="mt-0.5 text-[13px] font-bold tabular-nums text-ink">
                         {rupees(l.unitPrice)}{" "}
                         {l.mrp > l.unitPrice && (
-                          <span className="text-xs font-normal text-ink-muted line-through">{rupees(l.mrp)}</span>
+                          <span className="text-[11px] font-normal text-ink-muted line-through">{rupees(l.mrp)}</span>
                         )}
                       </p>
                     </div>
@@ -221,7 +225,7 @@ export function CartDrawer() {
             )}
 
             {priced?.outcomes.some((o) => o.status === "capped") && (
-              <Notice tone="warning" className="mt-2.5 text-xs">
+              <Notice tone="warning" className="mt-2.5 text-[12px]">
                 Some quantities were adjusted to match available stock at this store.
               </Notice>
             )}
@@ -229,16 +233,16 @@ export function CartDrawer() {
 
           {dropped.length > 0 && (
             <section className="rounded-2xl border border-warning-200 bg-warning-50 p-4">
-              <p className="mb-2.5 text-sm font-bold text-warning">Unavailable at this store</p>
+              <p className="mb-2.5 text-[14px] font-bold text-warning">Unavailable at this store</p>
               {dropped.map((d) => (
                 <div key={d.variantId} className="mb-3 last:mb-0">
-                  <div className="flex items-center justify-between gap-2 text-sm">
+                  <div className="flex items-center justify-between gap-2 text-[13px]">
                     <span className="truncate font-semibold text-ink">
-                      {d.name} <span className="text-xs font-normal text-ink-muted">{d.unit}</span>
+                      {d.name} <span className="text-[11px] font-normal text-ink-muted">{d.unit}</span>
                     </span>
                     <button
                       type="button"
-                      className="min-h-8 shrink-0 px-1 text-xs font-bold text-danger hover:underline"
+                      className="min-h-8 shrink-0 px-1 text-[12px] font-bold text-danger hover:underline"
                       onClick={() => cart.setQty(d, 0)}
                     >
                       Remove
@@ -246,7 +250,7 @@ export function CartDrawer() {
                   </div>
                   {(subs[d.variantId] ?? []).length > 0 && (
                     <div className="mt-2 space-y-1.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-warning">Suggested replacements</p>
+                      <p className="text-eyebrow text-warning">Suggested replacements</p>
                       {subs[d.variantId].map((s) => (
                         <button
                           key={s.card.variantId}
@@ -256,15 +260,15 @@ export function CartDrawer() {
                             cart.setQty(s.card, d.qty);
                             notify(`Swapped with ${s.card.name}`, "success");
                           }}
-                          className="flex w-full items-center justify-between rounded-xl border border-warning-200 bg-white p-2.5 text-left text-sm transition hover:border-brand hover:ring-1 hover:ring-brand/30"
+                          className="flex w-full items-center justify-between rounded-xl border border-warning-200 bg-white p-2.5 text-left text-[13px] transition hover:border-forest hover:ring-1 hover:ring-forest/30"
                         >
                           <span className="min-w-0 pr-2">
                             <span className="block truncate font-semibold text-ink">
                               {s.card.name} · {s.card.unit}
                             </span>
-                            <span className="block text-xs text-ink-muted">{s.reason}</span>
+                            <span className="block text-[11px] text-ink-muted">{s.reason}</span>
                           </span>
-                          <span className="shrink-0 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
+                          <span className="shrink-0 rounded-lg bg-mint px-2.5 py-1 text-[11px] font-bold text-deep">
                             {rupees(s.card.price)} · Swap
                           </span>
                         </button>
@@ -277,10 +281,10 @@ export function CartDrawer() {
           )}
 
           {bill && (
-            <section className="rounded-2xl border border-line bg-white p-4 text-sm">
+            <section className="rounded-2xl border border-line bg-surface p-4 text-[13px]">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="font-bold text-ink">Bill details</h3>
-                {loading && <span className="text-xs text-ink-muted">Updating…</span>}
+                <h3 className="text-[14px] font-bold text-ink">Bill details</h3>
+                {loading && <span className="text-[11px] text-ink-muted">Updating…</span>}
               </div>
               <Row label="Items total" value={bill.itemsTotal} strike={bill.mrpTotal > bill.itemsTotal ? bill.mrpTotal : undefined} />
               <Row label="Delivery charge" value={bill.deliveryFee} note={bill.deliveryFeeWaived ? "FREE" : undefined} hint="Free above ₹149" />
@@ -289,18 +293,18 @@ export function CartDrawer() {
               {bill.surgeFee > 0 && <Row label="High demand surge" value={bill.surgeFee} hint="Waived above ₹499" />}
               {bill.tip > 0 && <Row label="Delivery partner tip" value={bill.tip} />}
               {bill.donation > 0 && <Row label="Feeding donation" value={bill.donation} />}
-              <div className="mt-2.5 flex justify-between border-t border-line pt-2.5 text-base font-bold text-ink">
+              <div className="mt-2.5 flex justify-between border-t border-line pt-2.5 text-[15px] font-bold text-ink">
                 <span>Grand total</span>
                 <span className="tabular-nums">{rupees(bill.grandTotal)}</span>
               </div>
               {bill.savings > 0 && (
-                <p className="mt-2.5 rounded-xl bg-success-50 p-2.5 text-center text-xs font-bold text-brand-700">
+                <p className="mt-2.5 rounded-xl bg-success-50 p-2.5 text-center text-[12px] font-bold text-deep">
                   You save {rupees(bill.savings)} on this order
                 </p>
               )}
               {budgetInfo?.configured && (
                 <p
-                  className={`mt-2 rounded-xl border p-2.5 text-center text-xs font-bold ${
+                  className={`mt-2 rounded-xl border p-2.5 text-center text-[12px] font-bold ${
                     bill.grandTotal <= budgetInfo.remaining
                       ? "border-brand-200 bg-mint text-deep"
                       : "border-warning-200 bg-warning-50 text-warning"
@@ -314,9 +318,9 @@ export function CartDrawer() {
             </section>
           )}
 
-          <section className="rounded-2xl border border-line bg-white p-4 text-sm">
-            <h3 className="font-bold text-ink">Tip your delivery partner</h3>
-            <p className="mb-2.5 text-xs text-ink-muted">100% of your tip goes directly to your rider.</p>
+          <section className="rounded-2xl border border-line bg-surface p-4 text-[13px]">
+            <h3 className="text-[14px] font-bold text-ink">Tip your delivery partner</h3>
+            <p className="mb-2.5 text-[12px] text-ink-muted">100% of your tip goes directly to your rider.</p>
             <div className="flex flex-wrap gap-2">
               {[20, 30, 50].map((t) => (
                 <button
@@ -324,27 +328,26 @@ export function CartDrawer() {
                   type="button"
                   onClick={() => cart.setTip(cart.tip === t ? 0 : t)}
                   aria-pressed={cart.tip === t}
-                  className={`min-h-9 rounded-full border px-4 text-xs font-bold transition ${
+                  className={`min-h-9 rounded-xl border px-4 text-[12px] font-bold transition duration-[var(--duration-fast)] ${
                     cart.tip === t
-                      ? "border-brand bg-brand-50 text-brand-700"
-                      : "border-line bg-white text-ink hover:border-brand/40"
+                      ? "border-forest bg-mint text-deep"
+                      : "border-line bg-white text-ink hover:border-forest/40"
                   }`}
                 >
                   ₹{t}
                 </button>
               ))}
             </div>
-            <label className="mt-3.5 flex min-h-9 cursor-pointer items-center justify-between gap-3 border-t border-line pt-3">
-              <span className="text-xs font-medium text-ink">Donate ₹1 to Feeding India meals charity</span>
-              <input
-                type="checkbox"
+            <div className="mt-3 border-t border-line pt-2">
+              <Checkbox
                 checked={cart.donate}
                 onChange={(e) => cart.setDonate(e.target.checked)}
-                className="h-4 w-4 accent-brand"
+                label={<span className="text-[12px] font-medium text-ink">Donate ₹1 to Feeding India meals charity</span>}
+                className="w-full justify-between"
               />
-            </label>
+            </div>
           </section>
-          <p className="px-1 text-center text-xs text-ink-muted">Orders can be cancelled anytime before packing begins.</p>
+          <p className="px-1 text-center text-[11px] text-ink-muted">Orders can be cancelled anytime before packing begins.</p>
         </div>
       )}
     </Sheet>
@@ -353,11 +356,11 @@ export function CartDrawer() {
 
 function Row({ label, value, note, hint, strike }: { label: string; value: number; note?: string; hint?: string; strike?: number }) {
   return (
-    <div className="flex justify-between py-1 text-[13px]" title={hint}>
+    <div className="flex justify-between py-1" title={hint}>
       <span className="text-ink-secondary">{label}</span>
-      <span className="tabular-nums font-medium text-ink">
+      <span className="font-medium tabular-nums text-ink">
         {strike != null && <span className="mr-1.5 font-normal text-ink-muted line-through">{rupees(strike)}</span>}
-        {note ? <span className="font-bold text-brand-700">{note}</span> : rupees(value)}
+        {note ? <span className="font-bold text-forest">{note}</span> : rupees(value)}
       </span>
     </div>
   );
@@ -365,15 +368,25 @@ function Row({ label, value, note, hint, strike }: { label: string; value: numbe
 
 function Stepper({ qty, name, onChange }: { qty: number; name: string; onChange: (q: number) => void }) {
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-lg bg-brand px-1 text-xs font-bold text-white shadow-xs">
-      <button type="button" className="flex h-full items-center px-2.5 hover:opacity-80" onClick={() => onChange(qty - 1)} aria-label={`Remove one ${name}`}>
-        −
+    <div className="flex h-9 shrink-0 items-center rounded-lg bg-forest px-0.5 text-[12px] font-bold text-white shadow-xs">
+      <button
+        type="button"
+        className="flex h-full items-center rounded-md px-2 transition hover:bg-white/15"
+        onClick={() => onChange(qty - 1)}
+        aria-label={`Remove one ${name}`}
+      >
+        <Icon name="minus" className="h-3.5 w-3.5" />
       </button>
       <span className="w-5 text-center tabular-nums" aria-live="polite">
         {qty}
       </span>
-      <button type="button" className="flex h-full items-center px-2.5 hover:opacity-80" onClick={() => onChange(qty + 1)} aria-label={`Add one ${name}`}>
-        +
+      <button
+        type="button"
+        className="flex h-full items-center rounded-md px-2 transition hover:bg-white/15"
+        onClick={() => onChange(qty + 1)}
+        aria-label={`Add one ${name}`}
+      >
+        <Icon name="plus" className="h-3.5 w-3.5" />
       </button>
     </div>
   );

@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isGuestLanding && <Header />}
       <main
         id="main-content"
-        className={`mx-auto w-full max-w-7xl flex-1 px-4 pt-6 ${
+        className={`mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6 lg:px-8 ${
           isGuestLanding ? "pb-10" : "pb-24 md:pb-10"
         }`}
       >

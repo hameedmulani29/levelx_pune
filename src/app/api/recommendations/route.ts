@@ -2,7 +2,7 @@ import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { getLocation } from "@/lib/catalog";
 import { fail, ok, tooManyRequests } from "@/lib/http";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { buildRecommendationSections, getPersonalizedRecommendations } from "@/lib/recommendations";
 import { RECOMMENDATION_LIMITS } from "@/lib/recommendations/config";
 
@@ -28,7 +28,7 @@ const QuerySchema = z.object({
  */
 export async function GET(req: Request) {
   const user = await currentUser().catch(() => null);
-  const rlKey = user ? `rec:${user.id}` : "rec:anon";
+  const rlKey = user ? `rec:${user.id}` : `rec:anon:${getClientIp(req)}`;
   const rl = checkRateLimit(rlKey, 60, 60_000);
   if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
 

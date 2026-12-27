@@ -1,12 +1,23 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/components/icons";
 import { ProductVisual } from "@/components/product-visual";
 import { rupees, useApp, useCart } from "@/components/providers";
-import { Badge, Button, EmptyState, Notice, Skeleton } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Notice,
+  PageHeader,
+  Select,
+  Skeleton,
+} from "@/components/ui";
+import { Tabs } from "@/components/ui-client";
 import type { RestockView } from "@/lib/replenishment";
 import type { RestockConfidence, RestockPrediction, RestockStatus } from "@/lib/restock/predictor";
 
-function statusMeta(status: RestockStatus, daysUntil: number | null): { label: string; tone: "lime" | "danger" | "warning" | "neutral" | "sun" } {
+function statusMeta(status: RestockStatus, daysUntil: number | null): { label: string; tone: "lime" | "danger" | "warning" | "neutral" | "sun" | "brand" } {
   switch (status) {
     case "overdue":
       return {
@@ -16,7 +27,7 @@ function statusMeta(status: RestockStatus, daysUntil: number | null): { label: s
     case "due_soon":
       return {
         label: daysUntil != null ? `Due in ~${Math.max(0, daysUntil)}d` : "Due soon",
-        tone: "lime",
+        tone: "brand",
       };
     case "upcoming":
       return {
@@ -45,6 +56,8 @@ function confidenceMeta(c: RestockConfidence): { label: string; tone: "success" 
   }
 }
 
+type RestockFilter = "all" | "due" | "upcoming" | "learning";
+
 export default function RestockPage() {
   const { userEmail, notify, location, openPanel } = useApp();
   const cart = useCart();
@@ -54,6 +67,7 @@ export default function RestockPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [addingKey, setAddingKey] = useState<string | null>(null);
+  const [filter, setFilter] = useState<RestockFilter>("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -161,27 +175,40 @@ export default function RestockPage() {
 
   const hasLearning = predictions.some((p) => p.status === "learning");
   const showPredictions = predictions.length > 0;
+  const dueCount = predictions.filter((p) => p.status === "overdue" || p.status === "due_soon").length;
+  const upcomingCount = predictions.filter((p) => p.status === "upcoming" || p.status === "unavailable").length;
+
+  const filteredPredictions = predictions.filter((p) => {
+    if (filter === "all") return true;
+    if (filter === "due") return p.status === "overdue" || p.status === "due_soon";
+    if (filter === "upcoming") return p.status === "upcoming" || p.status === "unavailable";
+    return p.status === "learning";
+  });
+
+  const filterTabs: { id: RestockFilter; label: string }[] = [
+    { id: "all", label: `All (${predictions.length})` },
+    { id: "due", label: `Due (${dueCount})` },
+    { id: "upcoming", label: `Upcoming (${upcomingCount})` },
+    { id: "learning", label: `Learning (${predictions.length - dueCount - upcomingCount})` },
+  ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge tone="brand" className="mb-2">Purchase-interval intelligence</Badge>
-          <h1 className="text-page-title text-deep">Stay stocked. Stay ready.</h1>
-          <p className="text-supporting mt-0.5">
-            Estimated from your completed orders only — grouped by exact pack size using robust median intervals.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "Hide snoozed / disabled" : "Show all items"}
-        </Button>
-      </div>
-
-      {error && <Notice tone="danger">{error}</Notice>}
+    <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
+      <PageHeader
+        eyebrow={<Badge tone="brand">Purchase-interval intelligence</Badge>}
+        title="Stay stocked. Stay ready."
+        description="Estimated from your completed orders only — grouped by exact pack size using median intervals."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Hide snoozed / disabled" : "Show all items"}
+          </Button>
+        }
+      />
 
       {hasLearning && (
         <Notice tone="info" className="text-[13px]">
-          Items marked <b>Learning</b> don&apos;t have enough completed repeat purchases yet to estimate a reliable date. You can still set a manual cycle anytime.
+          Items marked <b>Learning</b> don&apos;t have enough completed repeat purchases yet to estimate a reliable date.
+          You can still set a manual cycle anytime.
         </Notice>
       )}
 
@@ -191,12 +218,18 @@ export default function RestockPage() {
         </Notice>
       )}
 
+      {error && (
+        <ErrorState title="Restock unavailable" description={error}>
+          <Button onClick={load}>Try again</Button>
+        </ErrorState>
+      )}
+
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-32 rounded-3xl" />
-          <Skeleton className="h-32 rounded-3xl" />
+        <div className="space-y-3" role="status" aria-label="Loading restock predictions">
+          <Skeleton className="h-36 rounded-panel" />
+          <Skeleton className="h-36 rounded-panel" />
         </div>
-      ) : !showPredictions && reminders.length === 0 ? (
+      ) : error ? null : !showPredictions && reminders.length === 0 ? (
         <EmptyState
           icon="shopping-bag"
           title="No restock predictions yet"
@@ -204,108 +237,139 @@ export default function RestockPage() {
           action={{ label: "Browse groceries", href: "/" }}
         />
       ) : showPredictions ? (
-        <ul className="space-y-3.5">
-          {predictions.map((p) => {
-            const st = statusMeta(p.status, p.daysUntilRestock);
-            const conf = confidenceMeta(p.confidence);
-            const key = `p-${p.productId}-${p.variantId}`;
-            const isUrgent = p.status === "overdue" || p.status === "due_soon";
+        <>
+          <Tabs tabs={filterTabs} value={filter} onChange={setFilter} label="Filter restock predictions" />
+          {filteredPredictions.length === 0 ? (
+            <EmptyState
+              icon="refresh"
+              title="Nothing in this group"
+              description="Try another filter to see your restock predictions."
+              action={{ label: "Show all items", onClick: () => setFilter("all") }}
+            />
+          ) : (
+            <ul className="space-y-3.5">
+              {filteredPredictions.map((p) => {
+                const st = statusMeta(p.status, p.daysUntilRestock);
+                const conf = confidenceMeta(p.confidence);
+                const key = `p-${p.productId}-${p.variantId}`;
+                const isUrgent = p.status === "overdue" || p.status === "due_soon";
+                const outOfStock = Boolean(location?.storeId && !p.available);
 
-            return (
-              <li
-                key={key}
-                className={`rounded-3xl border p-5 shadow-[var(--shadow-card)] ${
-                  isUrgent ? "border-forest/35 bg-mint/55" : "border-line bg-surface"
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3.5">
-                    <ProductVisual name={p.name} emoji={p.emoji} size="sm" />
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-card-title text-deep">{p.name}</h2>
-                        <span className="text-[12px] font-medium text-ink-muted">{p.unitLabel}</span>
-                        <Badge tone={st.tone}>{st.label}</Badge>
-                        <Badge tone={conf.tone}>{conf.label}</Badge>
-                      </div>
-                      <p className="text-[13px] text-ink-secondary">{p.explanation}</p>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-muted">
-                        <span>
-                          Last purchased: <b className="text-ink">{new Date(p.lastPurchasedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}</b>
-                        </span>
-                        {p.typicalIntervalDays != null && (
-                          <span>
-                            Typical interval: <b className="text-ink">{p.typicalIntervalDays}d</b>
-                          </span>
-                        )}
-                        {p.estimatedNextRestockAt && (
-                          <span>
-                            Est. restock: <b className="text-ink">{new Date(p.estimatedNextRestockAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}</b>
-                          </span>
-                        )}
-                        {p.currentPrice != null && (
-                          <span>
-                            Live price: <b className="tabular-nums text-deep">{rupees(p.currentPrice)}</b>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <Button
-                    size="sm"
-                    disabled={Boolean(location?.storeId && !p.available)}
-                    loading={addingKey === key}
-                    onClick={() => addItem(p.variantId, p.name, p.emoji, p.unitLabel, key)}
+                return (
+                  <li
+                    key={key}
+                    className={`rounded-panel border p-4 shadow-[var(--shadow-card)] sm:p-5 ${
+                      isUrgent ? "border-forest/35 bg-mint/50" : "border-line bg-surface"
+                    }`}
                   >
-                    {location?.storeId && !p.available ? "Out of stock" : addingKey === key ? "Checking…" : "+ Add to basket"}
-                  </Button>
-                </div>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                        <ProductVisual name={p.name} emoji={p.emoji} size="sm" />
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-card-title text-ink">{p.name}</h2>
+                            <span className="text-[12px] font-medium text-ink-muted">{p.unitLabel}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge tone={st.tone}>{st.label}</Badge>
+                            <Badge tone={conf.tone}>{conf.label}</Badge>
+                          </div>
+                          <p className="text-[13px] leading-5 text-ink-secondary">{p.explanation}</p>
+                          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+                            <div className="inline-flex gap-1">
+                              <dt>Last purchased:</dt>
+                              <dd className="font-bold text-ink">
+                                {new Date(p.lastPurchasedAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                              </dd>
+                            </div>
+                            {p.typicalIntervalDays != null && (
+                              <div className="inline-flex gap-1">
+                                <dt>Typical interval:</dt>
+                                <dd className="font-bold text-ink">{p.typicalIntervalDays}d</dd>
+                              </div>
+                            )}
+                            {p.estimatedNextRestockAt && (
+                              <div className="inline-flex gap-1">
+                                <dt>Est. restock:</dt>
+                                <dd className="font-bold text-ink">
+                                  {new Date(p.estimatedNextRestockAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                                </dd>
+                              </div>
+                            )}
+                            {p.currentPrice != null && (
+                              <div className="inline-flex gap-1">
+                                <dt>Live price:</dt>
+                                <dd className="font-bold tabular-nums text-deep">{rupees(p.currentPrice)}</dd>
+                              </div>
+                            )}
+                          </dl>
+                        </div>
+                      </div>
 
-                {p.reminderId != null && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px]">
-                    <button
-                      type="button"
-                      onClick={() => patchReminder(p.reminderId!, { snoozeDays: 3 }, `Snoozed ${p.name} for 3 days`)}
-                      className="min-h-8 rounded-xl border border-line bg-white px-3 font-bold text-ink-secondary hover:border-forest/40"
-                    >
-                      Snooze 3d
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => patchReminder(p.reminderId!, { dismiss: true }, `Dismissed ${p.name}`)}
-                      className="min-h-8 rounded-xl border border-line bg-white px-3 font-bold text-ink-secondary hover:border-forest/40"
-                    >
-                      Dismiss
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => patchReminder(p.reminderId!, { disabled: !p.disabled }, p.disabled ? "Reminder re-enabled" : "Reminder disabled")}
-                      className="min-h-8 rounded-xl border border-line bg-white px-3 font-bold text-ink-secondary hover:border-danger-200 hover:text-danger"
-                    >
-                      {p.disabled ? "Enable" : "Disable"}
-                    </button>
-                    <label className="ml-auto flex items-center gap-1.5 text-[12px] text-ink-muted">
-                      <span>Manual cycle</span>
-                      <select
-                        value={p.userOverrideDays ?? p.typicalIntervalDays ?? 14}
-                        onChange={(e) => patchReminder(p.reminderId!, { overrideDays: Number(e.target.value) }, `Updated ${p.name} manual cycle`)}
-                        className="h-8 rounded-xl border border-line bg-white px-2.5 text-[12px] font-bold text-ink outline-none focus:border-forest"
-                        aria-label={`Manual restock cycle in days for ${p.name}`}
+                      <Button
+                        size="sm"
+                        disabled={outOfStock}
+                        loading={addingKey === key}
+                        onClick={() => addItem(p.variantId, p.name, p.emoji, p.unitLabel, key)}
                       >
-                        {[2, 3, 5, 7, 10, 14, 21, 30, 45, 60].map((d) => (
-                          <option key={d} value={d}>
-                            {d} days
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                        {outOfStock ? "Out of stock" : addingKey === key ? "Checking…" : "Add to basket"}
+                      </Button>
+                    </div>
+
+                    {p.reminderId != null && (
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 text-[12px]"
+                          onClick={() => patchReminder(p.reminderId!, { snoozeDays: 3 }, `Snoozed ${p.name} for 3 days`)}
+                        >
+                          <Icon name="clock" className="h-3.5 w-3.5" />
+                          Snooze 3d
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 text-[12px]"
+                          onClick={() => patchReminder(p.reminderId!, { dismiss: true }, `Dismissed ${p.name}`)}
+                        >
+                          Dismiss
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-9 px-3 text-[12px] text-ink-secondary hover:border-danger-200 hover:text-danger"
+                          onClick={() =>
+                            patchReminder(p.reminderId!, { disabled: !p.disabled }, p.disabled ? "Reminder re-enabled" : "Reminder disabled")
+                          }
+                        >
+                          {p.disabled ? "Enable" : "Disable"}
+                        </Button>
+                        <label className="ml-auto flex items-center gap-2 text-[12px] font-semibold text-ink-muted">
+                          <span>Manual cycle</span>
+                          <Select
+                            value={p.userOverrideDays ?? p.typicalIntervalDays ?? 14}
+                            onChange={(e) =>
+                              patchReminder(p.reminderId!, { overrideDays: Number(e.target.value) }, `Updated ${p.name} manual cycle`)
+                            }
+                            className="w-auto min-w-28 text-[12px] font-bold"
+                            aria-label={`Manual restock cycle in days for ${p.name}`}
+                          >
+                            {[2, 3, 5, 7, 10, 14, 21, 30, 45, 60].map((d) => (
+                              <option key={d} value={d}>
+                                {d} days
+                              </option>
+                            ))}
+                          </Select>
+                        </label>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       ) : (
         <div className="space-y-3">
           <Notice tone="info" className="text-[13px]">
@@ -313,12 +377,12 @@ export default function RestockPage() {
           </Notice>
           <ul className="space-y-3">
             {reminders.map((r) => (
-              <li key={r.id} className="rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+              <li key={r.id} className="rounded-panel border border-line bg-surface p-4 shadow-[var(--shadow-card)] sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <ProductVisual name={r.name} emoji={r.emoji} size="sm" />
                     <div>
-                      <p className="text-card-title text-deep">{r.name}</p>
+                      <p className="text-card-title text-ink">{r.name}</p>
                       <p className="text-[12px] text-ink-muted">{r.unitLabel} · Awaiting order completion</p>
                     </div>
                   </div>

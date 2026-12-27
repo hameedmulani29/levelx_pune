@@ -82,6 +82,16 @@
   --color-info-50: #eff5ff;
   --color-info-200: #c2d8fa;
 
+  /* Semantic state tokens (error is an alias of danger for design-system naming) */
+  --color-error: #b42318;
+  --color-error-hover: #911c13;
+  --color-error-50: #fef2f2;
+  --color-error-200: #f4c5c1;
+  --color-disabled: #c7d0c4;
+  --color-disabled-bg: #eef1e9;
+  --color-focus: #245c3a;
+  --color-overlay: rgb(23 33 27 / 0.4);
+
   /* Typography — Manrope */
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
@@ -99,6 +109,13 @@
 
   /* Motion timings */
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 180ms;
+  --duration-slow: 220ms;
+
+  /* Layout rhythm (4px scale; 80rem content width matches max-w-7xl) */
+  --spacing-section: 2rem;
+  --spacing-card: 1.25rem;
 }
 
 /* Base layer */
@@ -111,7 +128,14 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   overflow-x: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.55;
   text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-lime);
+  color: var(--color-deep);
 }
 
 /* Typography helper classes matching the Phase 1 scale */
@@ -141,9 +165,48 @@ body {
   color: var(--color-ink-muted);
 }
 
+.text-body {
+  font-size: 0.9375rem; /* 15px */
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.text-body-sm {
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.55;
+  font-weight: 500;
+}
+
+.text-label {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.text-caption {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+
+.text-eyebrow {
+  font-size: 0.6875rem; /* 11px */
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.text-button {
+  font-size: 0.875rem; /* 14px */
+  line-height: 1;
+  font-weight: 700;
+}
+
 /* Accessible keyboard focus indicator */
 :focus-visible {
-  outline: 2px solid var(--color-forest);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -258,6 +321,14 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
   .animate-sheet-in,
   .animate-modal-in,
   .animate-toast-in,

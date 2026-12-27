@@ -3,11 +3,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, goalIconName } from "@/components/icons";
 import { useApp } from "@/components/providers";
-import { Badge, BrandMark, Button, EmptyState, Field, Input, Notice, Skeleton } from "@/components/ui";
+import { Badge, BrandMark, Button, Card, EmptyState, Field, Input, Notice, ProgressBar, Skeleton } from "@/components/ui";
 import { DIET_OPTIONS, GOAL_BY_ID, GOAL_DEFINITIONS, SHOPPING_FREQUENCIES } from "@/lib/goals-config";
 import { PRESET_LOCATIONS } from "@/lib/config";
 
-const STEP_LABELS = ["Goals", "Preferences", "Budget", "Shopping", "Location", "Welcome"] as const;
+const STEP_LABELS = ["Goals", "Preferences", "Budget", "Shopping", "Location", "Review"] as const;
 
 const CATEGORY_CHOICES = [
   "Dairy, Bread & Eggs",
@@ -20,6 +20,9 @@ const CATEGORY_CHOICES = [
   "Personal Care",
   "Cleaning & Household",
 ];
+
+const SELECTED_CLASS = "border-forest bg-mint text-deep";
+const UNSELECTED_CLASS = "border-line bg-surface text-ink hover:border-forest/35 hover:bg-surface-sunk/60";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -207,11 +210,17 @@ export default function OnboardingPage() {
     }
   }
 
+  const progressPct = Math.round((step / 6) * 100);
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-4 sm:py-6">
-      <div className="flex flex-col items-center space-y-2.5 text-center">
-        <BrandMark size="sm" />
-        <Badge tone="lime">Step {step} of 6 · {STEP_LABELS[step - 1]}</Badge>
+    <div className="mx-auto max-w-3xl space-y-5 py-2 sm:space-y-6 sm:py-4">
+      <div className="flex flex-col space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <BrandMark size="sm" />
+          <Badge tone="brand">
+            Step {step} of 6 · {STEP_LABELS[step - 1]}
+          </Badge>
+        </div>
         <h1 className="text-page-title text-deep">
           {step === 1 && "What would you like Zuno to help you with?"}
           {step === 2 && "Let's understand your preferences."}
@@ -220,7 +229,7 @@ export default function OnboardingPage() {
           {step === 5 && "Where should we deliver?"}
           {step === 6 && "Your Zuno journey starts here."}
         </h1>
-        <p className="max-w-xl text-[14px] text-ink-muted sm:text-[15px]">
+        <p className="max-w-2xl text-[14px] leading-6 text-ink-muted">
           {step === 1 && "Choose the goals that matter to you. You can update them anytime."}
           {step === 2 && "Optional and editable anytime. We never infer dietary restrictions or allergies."}
           {step === 3 && "Set a simple weekly or monthly limit in ₹, or skip this for now."}
@@ -231,21 +240,21 @@ export default function OnboardingPage() {
       </div>
 
       {/* Progress indicator */}
-      <div className="mx-auto flex max-w-lg items-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={6} aria-valuenow={step} aria-label="Onboarding progress">
-        {STEP_LABELS.map((label, idx) => (
-          <div key={label} className="flex-1 space-y-1 text-center">
-            <div className={`h-2 rounded-full transition duration-150 ${idx + 1 <= step ? "bg-forest" : "bg-line-strong"}`} />
-            <span className={`hidden text-[10px] font-bold sm:block ${idx + 1 === step ? "text-deep" : "text-ink-subtle"}`}>
+      <div className="space-y-2">
+        <ProgressBar value={progressPct} label="Onboarding progress" size="sm" />
+        <ol className="hidden items-center justify-between text-[10px] font-bold sm:flex">
+          {STEP_LABELS.map((label, idx) => (
+            <li key={label} className={idx + 1 === step ? "text-deep" : idx + 1 < step ? "text-forest" : "text-ink-subtle"}>
               {label}
-            </span>
-          </div>
-        ))}
+            </li>
+          ))}
+        </ol>
       </div>
 
       {!loaded ? (
-        <Skeleton className="h-72 rounded-3xl" />
+        <Skeleton className="h-72 rounded-panel" />
       ) : (
-        <section className="rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8">
+        <section className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8">
           {/* Step 1 — Goals */}
           {step === 1 && (
             <div className="space-y-5">
@@ -258,10 +267,8 @@ export default function OnboardingPage() {
                       type="button"
                       onClick={() => toggleGoal(g.id)}
                       aria-pressed={active}
-                      className={`flex min-h-[112px] flex-col items-start rounded-2xl border p-4 text-left transition duration-150 ${
-                        active
-                          ? "border-forest bg-mint ring-2 ring-lime/60"
-                          : "border-line bg-white hover:border-forest/40 hover:bg-surface-sunk/60"
+                      className={`flex min-h-[108px] flex-col items-start rounded-2xl border p-4 text-left transition duration-[var(--duration-fast)] ${
+                        active ? `${SELECTED_CLASS} ring-2 ring-lime/60` : UNSELECTED_CLASS
                       }`}
                     >
                       <div className="flex w-full items-center justify-between">
@@ -274,7 +281,7 @@ export default function OnboardingPage() {
                         </span>
                         {active && <Badge tone="lime">Selected</Badge>}
                       </div>
-                      <span className="mt-2.5 text-[15px] font-bold text-ink">{g.label}</span>
+                      <span className="mt-2.5 text-[14px] font-bold text-ink">{g.label}</span>
                       <span className="mt-1 text-[12px] leading-4 text-ink-muted">{g.description}</span>
                     </button>
                   );
@@ -299,17 +306,15 @@ export default function OnboardingPage() {
             <div className="space-y-6">
               <fieldset>
                 <legend className="mb-2.5 text-[14px] font-bold text-ink">Dietary preference (optional)</legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {DIET_OPTIONS.map((d) => (
                     <button
                       key={d.id}
                       type="button"
                       onClick={() => setDiet(d.id)}
                       aria-pressed={diet === d.id}
-                      className={`min-h-11 rounded-full border px-4 text-[13px] font-bold transition duration-150 ${
-                        diet === d.id
-                          ? "border-forest bg-mint text-deep"
-                          : "border-line bg-white text-ink hover:border-forest/40"
+                      className={`min-h-12 rounded-xl border px-3 text-[13px] font-bold transition duration-[var(--duration-fast)] ${
+                        diet === d.id ? SELECTED_CLASS : UNSELECTED_CLASS
                       }`}
                     >
                       {d.label}
@@ -338,7 +343,7 @@ export default function OnboardingPage() {
             <div className="space-y-6">
               <fieldset>
                 <legend className="mb-2.5 text-[14px] font-bold text-ink">Choose budget period</legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {(["weekly", "monthly"] as const).map((p) => (
                     <button
                       key={p}
@@ -349,10 +354,8 @@ export default function OnboardingPage() {
                         setBudgetAmount(p === "weekly" ? 800 : 2500);
                       }}
                       aria-pressed={includeBudget && budgetPeriod === p}
-                      className={`min-h-11 rounded-full border px-5 text-[14px] font-bold capitalize transition duration-150 ${
-                        includeBudget && budgetPeriod === p
-                          ? "border-forest bg-mint text-deep"
-                          : "border-line bg-white text-ink hover:border-forest/40"
+                      className={`min-h-12 rounded-xl border px-5 text-[14px] font-bold capitalize transition duration-[var(--duration-fast)] ${
+                        includeBudget && budgetPeriod === p ? SELECTED_CLASS : UNSELECTED_CLASS
                       }`}
                     >
                       {p}
@@ -365,7 +368,7 @@ export default function OnboardingPage() {
                       setError(null);
                       setStep(4);
                     }}
-                    className="min-h-11 rounded-full border border-line bg-surface-sunk px-4 text-[13px] font-semibold text-ink-secondary hover:border-forest/40"
+                    className="min-h-12 rounded-xl border border-line bg-surface-sunk px-4 text-[13px] font-semibold text-ink-secondary transition hover:border-forest/35"
                   >
                     Skip for now
                   </button>
@@ -409,10 +412,10 @@ export default function OnboardingPage() {
                       setIncludeBudget(true);
                       setBudgetAmount(preset);
                     }}
-                    className={`min-h-9 rounded-full border px-3.5 text-[12px] font-bold transition ${
+                    className={`min-h-10 rounded-xl border px-3.5 text-[12px] font-bold transition duration-[var(--duration-fast)] ${
                       includeBudget && budgetAmount === preset
                         ? "border-forest bg-lime text-deep"
-                        : "border-line bg-surface-sunk text-ink hover:border-forest/40"
+                        : "border-line bg-surface-sunk text-ink hover:border-forest/35"
                     }`}
                   >
                     ₹{preset.toLocaleString("en-IN")}
@@ -437,10 +440,8 @@ export default function OnboardingPage() {
                       type="button"
                       onClick={() => setFrequency(f.id)}
                       aria-pressed={frequency === f.id}
-                      className={`min-h-12 rounded-xl border px-3 text-[13px] font-bold transition duration-150 ${
-                        frequency === f.id
-                          ? "border-forest bg-mint text-deep"
-                          : "border-line bg-white text-ink hover:border-forest/40"
+                      className={`min-h-12 rounded-xl border px-3 text-[13px] font-bold transition duration-[var(--duration-fast)] ${
+                        frequency === f.id ? SELECTED_CLASS : UNSELECTED_CLASS
                       }`}
                     >
                       {f.label}
@@ -460,10 +461,10 @@ export default function OnboardingPage() {
                         type="button"
                         onClick={() => toggleCategory(cat)}
                         aria-pressed={active}
-                        className={`min-h-10 rounded-full border px-3.5 text-[12px] font-bold transition duration-150 ${
+                        className={`min-h-10 rounded-lg border px-3.5 text-[12px] font-bold transition duration-[var(--duration-fast)] ${
                           active
                             ? "border-forest bg-mint text-deep"
-                            : "border-line bg-white text-ink-secondary hover:border-forest/40"
+                            : "border-line bg-surface text-ink-secondary hover:border-forest/35"
                         }`}
                       >
                         {cat}
@@ -480,13 +481,13 @@ export default function OnboardingPage() {
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-sunk p-4">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Selected location</p>
+                  <p className="text-eyebrow text-ink-muted">Selected location</p>
                   {location?.storeId ? (
                     <p className="mt-1 flex items-center gap-1.5 text-[15px] font-bold text-deep">
                       <Icon name="check-circle" className="h-4 w-4 text-forest" />
                       {location.label}
                       {location.etaMinutes ? (
-                        <span className="ml-2 text-[12px] font-semibold text-forest">· ~{location.etaMinutes} min delivery</span>
+                        <span className="ml-1 text-[12px] font-semibold text-forest">· ~{location.etaMinutes} min delivery</span>
                       ) : null}
                     </p>
                   ) : (
@@ -494,7 +495,7 @@ export default function OnboardingPage() {
                   )}
                 </div>
                 <Button variant="outline" size="sm" loading={locBusy} onClick={useCurrentGps}>
-                  <Icon name="map-pin" className="h-4 w-4" />
+                  {!locBusy && <Icon name="map-pin" className="h-4 w-4" />}
                   Use current location
                 </Button>
               </div>
@@ -503,7 +504,7 @@ export default function OnboardingPage() {
 
               {savedAddresses.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[13px] font-bold text-ink">Saved addresses</p>
+                  <p className="text-label text-ink">Saved addresses</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {savedAddresses.map((a) => (
                       <button
@@ -511,10 +512,8 @@ export default function OnboardingPage() {
                         type="button"
                         disabled={locBusy}
                         onClick={() => chooseLocation({ lat: a.lat, lng: a.lng, label: `${a.label} - ${a.line1}`, addressId: a.id })}
-                        className={`rounded-2xl border p-3.5 text-left transition ${
-                          location?.addressId === a.id
-                            ? "border-forest bg-mint"
-                            : "border-line bg-white hover:border-forest/40"
+                        className={`rounded-2xl border p-3.5 text-left transition duration-[var(--duration-fast)] ${
+                          location?.addressId === a.id ? "border-forest bg-mint" : "border-line bg-surface hover:border-forest/35"
                         }`}
                       >
                         <p className="text-[14px] font-bold text-ink">{a.label}</p>
@@ -529,7 +528,7 @@ export default function OnboardingPage() {
               )}
 
               <div className="space-y-2">
-                <p className="text-[13px] font-bold text-ink">Supported areas (Hyderabad)</p>
+                <p className="text-label text-ink">Supported areas (Hyderabad)</p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {PRESET_LOCATIONS.map((p) => {
                     const selected = location?.label === p.label && Boolean(location?.storeId);
@@ -540,10 +539,8 @@ export default function OnboardingPage() {
                         disabled={locBusy}
                         aria-pressed={selected}
                         onClick={() => chooseLocation({ ...p })}
-                        className={`min-h-12 rounded-xl border px-3.5 text-left text-[13px] font-bold transition ${
-                          selected
-                            ? "border-forest bg-mint text-deep ring-2 ring-lime/60"
-                            : "border-line bg-white text-ink hover:border-forest/40 hover:bg-surface-sunk/60"
+                        className={`min-h-12 rounded-xl border px-3.5 text-left text-[13px] font-bold transition duration-[var(--duration-fast)] ${
+                          selected ? `${SELECTED_CLASS} ring-2 ring-lime/60` : UNSELECTED_CLASS
                         }`}
                       >
                         {selected ? (
@@ -564,9 +561,9 @@ export default function OnboardingPage() {
 
           {/* Step 6 — Personalized Welcome Summary */}
           {step === 6 && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="rounded-2xl border border-brand-200 bg-mint p-5">
-                <p className="text-[12px] font-bold uppercase tracking-wider text-forest">Your goals</p>
+                <p className="text-eyebrow text-forest">Your goals</p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   {selectedGoals.map((id) => {
                     const def = GOAL_BY_ID.get(id);
@@ -582,21 +579,19 @@ export default function OnboardingPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-line bg-surface-sunk p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Preferences</p>
-                  <p className="mt-1 text-[14px] font-bold text-ink capitalize">
+                <Card variant="soft">
+                  <p className="text-eyebrow text-ink-muted">Preferences</p>
+                  <p className="mt-1 text-[14px] font-bold capitalize text-ink">
                     Diet: {diet === "none" ? "No preference" : diet.replace("_", "-")}
                   </p>
                   <p className="mt-0.5 text-[13px] text-ink-muted">
                     Exclusions: {allergiesText.trim() || "None specified"}
                   </p>
-                  <p className="mt-0.5 text-[13px] text-ink-muted capitalize">
-                    Frequency: {frequency}
-                  </p>
-                </div>
+                  <p className="mt-0.5 text-[13px] capitalize text-ink-muted">Frequency: {frequency}</p>
+                </Card>
 
-                <div className="rounded-2xl border border-line bg-surface-sunk p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Budget</p>
+                <Card variant="soft">
+                  <p className="text-eyebrow text-ink-muted">Budget</p>
                   {includeBudget ? (
                     <>
                       <p className="mt-1 text-[18px] font-extrabold tabular-nums text-deep">
@@ -612,10 +607,10 @@ export default function OnboardingPage() {
                   ) : (
                     <p className="mt-1 text-[14px] font-semibold text-ink-muted">Skipped for now (set anytime in Budget)</p>
                   )}
-                </div>
+                </Card>
 
-                <div className="rounded-2xl border border-line bg-surface-sunk p-4 sm:col-span-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Delivery location</p>
+                <Card variant="soft" className="sm:col-span-2">
+                  <p className="text-eyebrow text-ink-muted">Delivery location</p>
                   <p className="mt-1 text-[14px] font-bold text-ink">
                     {location?.storeId ? (
                       <>
@@ -626,10 +621,12 @@ export default function OnboardingPage() {
                       "Not selected yet (you can choose one on the homepage)"
                     )}
                   </p>
-                </div>
+                </Card>
 
-                <div className="rounded-2xl border border-brand-200 bg-mint/60 p-4 text-[13px] text-ink-secondary sm:col-span-2">
-                  <b className="text-deep">How Zuno adapts to you:</b> Recommendations use your selected goals, preferred categories, and budget. Budget insights and smart restock estimates update automatically as you complete orders, and you can manage everything anytime in <b>Profile &amp; Settings</b>.
+                <div className="rounded-2xl border border-brand-200 bg-mint/60 p-4 text-[13px] leading-5 text-ink-secondary sm:col-span-2">
+                  <b className="text-deep">How Zuno adapts to you:</b> Recommendations use your selected goals, preferred
+                  categories, and budget. Budget insights and smart restock estimates update automatically as you
+                  complete orders, and you can manage everything anytime in <b>Profile &amp; Settings</b>.
                 </div>
               </div>
             </div>
@@ -645,13 +642,14 @@ export default function OnboardingPage() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             {step > 1 ? (
               <Button variant="outline" onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5 | 6)}>
-                ← Back
+                <Icon name="chevron-left" className="h-4 w-4" />
+                Back
               </Button>
             ) : (
-              <span />
+              <span className="hidden sm:block" />
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
               {(step === 2 || step === 3 || step === 4) && (
                 <Button
                   variant="ghost"
@@ -661,7 +659,7 @@ export default function OnboardingPage() {
                     setStep(5);
                   }}
                 >
-                  Skip optional steps →
+                  Skip optional steps
                 </Button>
               )}
               {(step === 2 || step === 4 || step === 5) && (
@@ -670,13 +668,29 @@ export default function OnboardingPage() {
                 </Button>
               )}
 
-              {step === 1 && <Button onClick={nextFromStep1}>Continue →</Button>}
-              {step === 2 && <Button onClick={() => setStep(3)}>Continue →</Button>}
-              {step === 3 && <Button onClick={nextFromStep3}>Continue →</Button>}
-              {step === 4 && <Button onClick={() => setStep(5)}>Continue →</Button>}
+              {step === 1 && (
+                <Button onClick={nextFromStep1}>
+                  Continue <Icon name="arrow-right" className="h-4 w-4" />
+                </Button>
+              )}
+              {step === 2 && (
+                <Button onClick={() => setStep(3)}>
+                  Continue <Icon name="arrow-right" className="h-4 w-4" />
+                </Button>
+              )}
+              {step === 3 && (
+                <Button onClick={nextFromStep3}>
+                  Continue <Icon name="arrow-right" className="h-4 w-4" />
+                </Button>
+              )}
+              {step === 4 && (
+                <Button onClick={() => setStep(5)}>
+                  Continue <Icon name="arrow-right" className="h-4 w-4" />
+                </Button>
+              )}
               {step === 5 && (
                 <Button onClick={() => setStep(6)} disabled={locBusy}>
-                  Review setup →
+                  Review setup <Icon name="arrow-right" className="h-4 w-4" />
                 </Button>
               )}
               {step === 6 && (

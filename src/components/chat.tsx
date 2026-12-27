@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APP_NAME } from "@/lib/config";
@@ -7,6 +8,7 @@ import { Icon } from "./icons";
 import { ProductVisual } from "./product-visual";
 import { rupees, useApp, useCart } from "./providers";
 import { Sheet } from "./sheet";
+import { Badge, Button, buttonClassName } from "./ui";
 
 export interface ChatProduct extends ProductCard {
   snapshotPrice?: number;
@@ -139,14 +141,14 @@ export function ChatBox({
 
         {turns.length === 0 && (
           <div className="space-y-2 pt-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-lavender-700">Suggested prompts</p>
+            <p className="text-eyebrow text-lavender-700">Suggested prompts</p>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => submit(s)}
-                  className="min-h-9 rounded-full border border-lavender-200 bg-white px-3.5 py-1.5 text-left text-[12px] font-semibold text-lavender-700 transition duration-150 hover:border-lavender hover:bg-lavender-50"
+                  className="min-h-9 rounded-xl border border-lavender-200 bg-white px-3.5 py-1.5 text-left text-[12px] font-semibold text-ink transition duration-[var(--duration-fast)] hover:border-lavender hover:bg-lavender-50 hover:text-lavender-700"
                 >
                   {s}
                 </button>
@@ -201,14 +203,14 @@ export function ChatBox({
                 lastAutoPromptRef.current = null;
                 await onClear?.();
               }}
-              className="min-h-7 rounded-lg px-2 text-[11px] font-bold text-ink-muted transition hover:bg-surface-sunk hover:text-ink"
+              className="min-h-8 rounded-lg px-2.5 text-[11px] font-bold text-ink-muted transition hover:bg-surface-sunk hover:text-ink"
             >
               New conversation
             </button>
           </div>
         )}
         <form
-          className="flex gap-2"
+          className="flex items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             submit(input);
@@ -218,16 +220,12 @@ export function ChatBox({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask for groceries, recipes, or a budget list…"
-            className="h-12 flex-1 rounded-xl border border-line bg-surface-sunk px-3.5 text-[14px] text-ink placeholder:text-ink-subtle outline-none transition duration-150 focus:border-lavender focus:bg-white focus:ring-2 focus:ring-lavender/20"
+            className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-surface-sunk px-3.5 text-[14px] font-medium text-ink placeholder:text-ink-subtle outline-none transition duration-[var(--duration-fast)] focus:border-lavender focus:bg-white focus:ring-2 focus:ring-lavender/20"
             aria-label="Message"
           />
-          <button
-            type="submit"
-            disabled={busy || !input.trim()}
-            className="h-12 shrink-0 rounded-xl bg-lavender px-5 text-[14px] font-bold text-ink shadow-xs transition duration-150 hover:brightness-95 disabled:opacity-45"
-          >
+          <Button type="submit" variant="ai-solid" disabled={busy || !input.trim()} loading={busy} className="shrink-0">
             Send
-          </button>
+          </Button>
         </form>
       </div>
     </div>
@@ -270,11 +268,7 @@ function AssistantBubble({
           <span className={`text-[10px] font-bold uppercase tracking-wider ${error ? "text-danger" : "text-lavender-700"}`}>
             {error ? "Notice" : `${APP_NAME} AI`}
           </span>
-          {mode === "deterministic_fallback" && (
-            <span className="rounded-full border border-line bg-surface-sunk px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
-              Deterministic
-            </span>
-          )}
+          {mode === "deterministic_fallback" && <Badge tone="neutral">Deterministic fallback</Badge>}
           {chips.map((tool, idx) => (
             <span
               key={`${tool.name}-${idx}`}
@@ -298,9 +292,7 @@ function AssistantBubble({
         <p
           role={error ? "alert" : undefined}
           className={`whitespace-pre-wrap rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-[14px] leading-5 shadow-xs ${
-            error
-              ? "border border-danger-200 bg-danger-50 text-danger"
-              : "border border-line bg-white text-ink"
+            error ? "border border-danger-200 bg-danger-50 text-danger" : "border border-line bg-white text-ink"
           }`}
         >
           {content}
@@ -309,7 +301,7 @@ function AssistantBubble({
           <div className="space-y-1.5 pt-1">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-forest">
               <span className="h-1.5 w-1.5 rounded-full bg-forest" />
-              Revalidated against live store catalog · tap ADD to confirm
+              Revalidated against live store catalog · tap Add to confirm
             </p>
             {products.map((p) => (
               <ChatProductCard key={p.variantId} card={p} />
@@ -335,38 +327,47 @@ function ChatProductCard({ card }: { card: ChatProduct }) {
         <p className="text-[11px] text-ink-muted">
           {card.unit} · <b className="tabular-nums text-deep">{rupees(card.price)}</b>
           {card.priceChanged && card.snapshotPrice != null && (
-            <span className="ml-1.5 text-[10px] text-sun-700">
-              (was {rupees(card.snapshotPrice)})
-            </span>
+            <span className="ml-1.5 text-[10px] text-sun-700">(was {rupees(card.snapshotPrice)})</span>
           )}
         </p>
+        {card.reason && <p className="mt-0.5 line-clamp-1 text-[10px] text-ink-muted">{card.reason}</p>}
       </div>
       {isOut ? (
-        <span className="shrink-0 rounded-md bg-surface-sunk px-2 py-1 text-[10px] font-semibold text-ink-muted">
+        <Badge tone="neutral" className="shrink-0">
           Unavailable
-        </span>
+        </Badge>
       ) : qty === 0 ? (
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
+          className="h-8 shrink-0 px-3 text-[11px]"
           onClick={() => setQty(card, 1)}
-          className="h-8 shrink-0 rounded-lg border border-forest bg-mint px-3 text-[11px] font-extrabold text-deep transition hover:bg-forest hover:text-white"
+          aria-label={`Add ${card.name} to cart`}
         >
-          ADD
-        </button>
+          Add
+        </Button>
       ) : (
-        <div className="flex h-8 shrink-0 items-center rounded-lg bg-forest px-1 text-[11px] font-extrabold text-white">
-          <button type="button" className="flex h-full items-center px-2" onClick={() => setQty(card, qty - 1)} aria-label={`Remove one ${card.name}`}>
-            −
-          </button>
-          <span className="min-w-3.5 text-center tabular-nums">{qty}</span>
+        <div className="flex h-8 shrink-0 items-center rounded-lg bg-forest px-0.5 text-[11px] font-extrabold text-white">
           <button
             type="button"
-            className="flex h-full items-center px-2 disabled:opacity-40"
+            className="flex h-full items-center rounded-md px-2 transition hover:bg-white/15"
+            onClick={() => setQty(card, qty - 1)}
+            aria-label={`Remove one ${card.name}`}
+          >
+            <Icon name="minus" className="h-3 w-3" />
+          </button>
+          <span className="min-w-3.5 text-center tabular-nums" aria-live="polite">
+            {qty}
+          </span>
+          <button
+            type="button"
+            className="flex h-full items-center rounded-md px-2 transition hover:bg-white/15 disabled:opacity-40"
             disabled={qty >= limit}
             onClick={() => setQty(card, qty + 1)}
             aria-label={`Add one ${card.name}`}
           >
-            +
+            <Icon name="plus" className="h-3 w-3" />
           </button>
         </div>
       )}
@@ -375,13 +376,11 @@ function ChatProductCard({ card }: { card: ChatProduct }) {
 }
 
 export const DEFAULT_SUGGESTIONS = [
-  "I have ₹500. Plan groceries for three days.",
-  "Help me shop for my muscle-building goal.",
-  "Suggest affordable everyday snacks.",
-  "Find cheaper alternatives to my usual products.",
-  "What can I prepare using my recent purchases?",
-  "Create a weekly shopping list.",
-  "Help me stay within my monthly budget.",
+  "What can I buy within my remaining budget?",
+  "Suggest cheaper alternatives to my usual products.",
+  "Which products match my goals?",
+  "What should I restock?",
+  "Help me plan my next shopping basket.",
 ];
 
 export function ShoppingAssistant() {
@@ -414,6 +413,8 @@ export function ShoppingAssistant() {
       reply: data.reply as string,
       products: Array.isArray(data.products) ? (data.products as ProductCard[]) : undefined,
       toolsUsed: Array.isArray(data.toolsUsed) ? (data.toolsUsed as string[]) : undefined,
+      toolExecutions: Array.isArray(data.toolExecutions) ? data.toolExecutions : undefined,
+      mode: data.mode,
     };
   }
 
@@ -440,8 +441,8 @@ export function ShoppingAssistant() {
         <button
           type="button"
           onClick={() => openPanel("chat")}
-          className="fixed bottom-5 right-5 z-40 hidden h-12 items-center gap-2 rounded-full border border-lavender-200 bg-lavender px-5 text-[14px] font-extrabold text-ink shadow-[var(--shadow-floating)] transition duration-150 hover:brightness-95 active:scale-95 md:flex"
-          aria-label={`Open ${APP_NAME} AI Assistant`}
+          className="fixed bottom-5 right-5 z-40 hidden h-12 items-center gap-2 rounded-full border border-lavender-200 bg-lavender px-5 text-[14px] font-extrabold text-ink shadow-[var(--shadow-floating)] transition duration-[var(--duration-fast)] hover:brightness-95 active:scale-[0.97] md:flex"
+          aria-label={`Ask ${APP_NAME} AI`}
         >
           <Icon name="sparkles" className="h-4 w-4" />
           <span>Ask {APP_NAME} AI</span>
@@ -452,6 +453,16 @@ export function ShoppingAssistant() {
         onClose={() => openPanel(null)}
         title={`${APP_NAME} AI Assistant`}
         subtitle={aiEnabled ? "Goal & budget-aware shopping companion" : "Deterministic catalog fallback (no API key)"}
+        footer={
+          <Link
+            href="/assistant"
+            onClick={() => openPanel(null)}
+            className={buttonClassName("ai", "md", "w-full")}
+          >
+            <Icon name="sparkles" className="h-4 w-4" />
+            Open full assistant workspace
+          </Link>
+        }
       >
         <ChatBox
           intro="Hey! I'm your Zuno shopping assistant. I can help you plan groceries, discover products, stay within your budget and make smarter everyday shopping decisions."

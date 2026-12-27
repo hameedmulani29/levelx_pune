@@ -11,6 +11,8 @@ function parseId(raw: string): number | null {
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
+  const rl = checkRateLimit(`order-read:${user.id}`, 90, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
   const id = parseId((await params).id);
   if (!id) return fail(400, "Invalid order ID");
   const order = await getOrder(user.id, id);

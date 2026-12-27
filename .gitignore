@@ -45,5 +45,17 @@ next-env.d.ts
 *.db
 *.db-wal
 *.db-shm
+*.bak
+
+# documentation, audit reports, academic reports, screenshots & local tooling artifacts
+*.md
+*.docx
+*.pdf
+/docs/
+/submission/
+/ui-2-screenshots/
+/.cloud-attachments/
+/.freebuff/
 
 !.env.example
+

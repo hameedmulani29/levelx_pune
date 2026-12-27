@@ -8,6 +8,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export async function GET() {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
+  const rl = checkRateLimit(`addresses-read:${user.id}`, 60, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
   const db = getDb();
   const rows = db
     .select()

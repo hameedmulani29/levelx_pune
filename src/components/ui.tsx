@@ -42,24 +42,42 @@ export function BrandMark({ size = "md", showWordmark = true }: { size?: "sm" | 
 /*                                  Buttons                                   */
 /* -------------------------------------------------------------------------- */
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "ai" | "icon";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "ai" | "ai-solid" | "lime" | "icon";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-forest text-white hover:bg-deep shadow-xs active:scale-[0.99]",
-  secondary: "bg-mint text-deep border border-brand-200 hover:bg-brand-100",
+  primary: "bg-forest text-white shadow-xs hover:bg-deep",
+  secondary: "border border-brand-200 bg-mint text-deep hover:bg-brand-100",
   outline: "border border-line-strong bg-white text-ink hover:border-forest hover:bg-mint/40",
   ghost: "bg-transparent text-ink-secondary hover:bg-surface-sunk hover:text-ink",
-  destructive: "bg-danger text-white hover:bg-danger-hover shadow-xs",
+  destructive: "bg-danger text-white shadow-xs hover:bg-danger-hover",
   ai: "border border-lavender-200 bg-lavender-50 text-lavender-700 hover:border-lavender hover:bg-lavender-200/40",
+  "ai-solid": "bg-lavender text-ink shadow-xs hover:brightness-95",
+  lime: "bg-lime text-deep shadow-xs hover:bg-lime-hover",
   icon: "border border-line bg-white text-ink hover:bg-surface-sunk",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "h-9 px-3 text-[13px] rounded-xl",
+  sm: "h-9 px-3.5 text-[13px] rounded-xl",
   md: "h-12 px-5 text-[14px] rounded-xl", // 48px target (within 46–50px spec)
   lg: "h-[50px] px-6 text-[15px] rounded-xl",
 };
+
+const BUTTON_BASE =
+  "inline-flex shrink-0 touch-manipulation select-none items-center justify-center gap-2 font-bold transition duration-[var(--duration-fast)] ease-[var(--ease-standard)] active:scale-[0.97] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55";
+
+/** Shared button class builder, so links and buttons share identical styling. */
+export function buttonClassName(variant: ButtonVariant = "primary", size: ButtonSize = "md", className = ""): string {
+  const sizeClass =
+    variant === "icon"
+      ? size === "sm"
+        ? "h-9 w-9 rounded-xl"
+        : size === "lg"
+          ? "h-[50px] w-[50px] rounded-xl"
+          : "h-11 w-11 rounded-xl"
+      : BUTTON_SIZES[size];
+  return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${sizeClass} ${className}`;
+}
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -77,21 +95,12 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const isIcon = variant === "icon";
-  const sizeClass = isIcon
-    ? size === "sm"
-      ? "h-9 w-9 rounded-xl"
-      : size === "lg"
-        ? "h-[50px] w-[50px] rounded-xl"
-        : "h-11 w-11 rounded-xl"
-    : BUTTON_SIZES[size];
-
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex shrink-0 items-center justify-center gap-2 font-bold transition duration-150 disabled:cursor-not-allowed disabled:opacity-55 ${BUTTON_VARIANTS[variant]} ${sizeClass} ${className}`}
+      className={buttonClassName(variant, size, className)}
       {...rest}
     >
       {loading && (
@@ -110,10 +119,15 @@ export function Button({
 /* -------------------------------------------------------------------------- */
 
 const CONTROL_BASE =
-  "w-full rounded-xl border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-ink-subtle outline-none transition duration-150 focus:border-forest focus:ring-2 focus:ring-forest/15 disabled:cursor-not-allowed disabled:bg-surface-sunk disabled:opacity-65";
+  "w-full rounded-xl border border-line bg-surface px-3.5 text-[14px] font-medium text-ink placeholder:text-ink-subtle outline-none transition duration-[var(--duration-fast)] focus:border-forest focus:ring-2 focus:ring-forest/15 aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-sunk disabled:text-ink-muted disabled:opacity-70";
+
+/** Shared control class builder for native inputs used in client-only widgets. */
+export function inputClassName(className = ""): string {
+  return `h-12 ${CONTROL_BASE} ${className}`;
+}
 
 export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`h-12 ${CONTROL_BASE} ${className}`} {...props} />;
+  return <input className={inputClassName(className)} {...props} />;
 }
 
 export function Textarea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -159,6 +173,9 @@ export function Field({
   );
 }
 
+const CHOICE_BASE =
+  "h-[18px] w-[18px] shrink-0 cursor-pointer border-line accent-forest disabled:cursor-not-allowed disabled:opacity-55";
+
 export function Checkbox({
   label,
   className = "",
@@ -166,7 +183,7 @@ export function Checkbox({
 }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (
     <label className={`inline-flex min-h-10 cursor-pointer items-center gap-2.5 text-[14px] text-ink ${className}`}>
-      <input type="checkbox" className="h-4 w-4 rounded accent-forest" {...props} />
+      <input type="checkbox" className={`${CHOICE_BASE} rounded`} {...props} />
       <span>{label}</span>
     </label>
   );
@@ -179,7 +196,7 @@ export function Radio({
 }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (
     <label className={`inline-flex min-h-10 cursor-pointer items-center gap-2.5 text-[14px] text-ink ${className}`}>
-      <input type="radio" className="h-4 w-4 accent-forest" {...props} />
+      <input type="radio" className={CHOICE_BASE} {...props} />
       <span>{label}</span>
     </label>
   );
@@ -221,7 +238,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={`rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 ${className}`}>
+    <section className={`rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 ${className}`}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-section-title text-ink">{title}</h2>
@@ -231,6 +248,39 @@ export function SectionCard({
       </div>
       {children}
     </section>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  eyebrow,
+  actions,
+  align = "start",
+  className = "",
+}: {
+  title: string;
+  description?: ReactNode;
+  eyebrow?: ReactNode;
+  actions?: ReactNode;
+  align?: "start" | "center";
+  className?: string;
+}) {
+  return (
+    <header
+      className={`flex flex-wrap gap-3 ${
+        align === "center" ? "flex-col items-center text-center" : "items-end justify-between"
+      } ${className}`}
+    >
+      <div className={align === "center" ? "flex flex-col items-center" : "min-w-0"}>
+        {eyebrow && <div className="mb-2">{eyebrow}</div>}
+        <h1 className="text-page-title text-deep">{title}</h1>
+        {description && (
+          <p className={`text-supporting mt-1 text-[14px] ${align === "center" ? "max-w-xl" : "max-w-2xl"}`}>{description}</p>
+        )}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }
 
@@ -276,6 +326,54 @@ export function Badge({
 }
 
 /* -------------------------------------------------------------------------- */
+/*                         Progress & status indicators                       */
+/* -------------------------------------------------------------------------- */
+
+const PROGRESS_TONES = {
+  brand: "bg-forest",
+  lime: "bg-lime",
+  warning: "bg-warning-solid",
+  danger: "bg-danger",
+} as const;
+
+const PROGRESS_SIZES = {
+  sm: "h-2",
+  md: "h-2.5",
+  lg: "h-3",
+} as const;
+
+export function ProgressBar({
+  value,
+  label,
+  tone = "brand",
+  size = "md",
+  className = "",
+}: {
+  value: number;
+  label: string;
+  tone?: keyof typeof PROGRESS_TONES;
+  size?: keyof typeof PROGRESS_SIZES;
+  className?: string;
+}) {
+  const pct = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
+  return (
+    <div
+      className={`w-full overflow-hidden rounded-full bg-surface-sunk ${PROGRESS_SIZES[size]} ${className}`}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+    >
+      <div
+        className={`h-full rounded-full transition-all duration-300 ${PROGRESS_TONES[tone]}`}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*                            Feedback & States                               */
 /* -------------------------------------------------------------------------- */
 
@@ -287,6 +385,14 @@ const NOTICE_STYLES: Record<NoticeTone, string> = {
   warning: "border-warning-200 bg-warning-50 text-warning",
   danger: "border-danger-200 bg-danger-50 text-danger",
   ai: "border-lavender-200 bg-lavender-50 text-lavender-700",
+};
+
+const NOTICE_ICONS: Record<NoticeTone, IconName> = {
+  info: "info",
+  success: "check-circle",
+  warning: "alert",
+  danger: "alert",
+  ai: "sparkles",
 };
 
 export function Notice({
@@ -303,9 +409,10 @@ export function Notice({
   return (
     <div
       role={role ?? (tone === "danger" ? "alert" : "status")}
-      className={`rounded-xl border px-3.5 py-2.5 text-[14px] font-medium leading-5 ${NOTICE_STYLES[tone]} ${className}`}
+      className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[14px] font-medium leading-5 ${NOTICE_STYLES[tone]} ${className}`}
     >
-      {children}
+      <Icon name={NOTICE_ICONS[tone]} className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -323,8 +430,9 @@ const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
 export function OrderStatusPill({ status }: { status: OrderStatus }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${ORDER_STATUS_STYLES[status]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${ORDER_STATUS_STYLES[status]}`}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
       {STAGE_TEXT[status]}
     </span>
   );
@@ -341,8 +449,9 @@ export function EmptyState({
   description: string;
   action?: { label: string; href?: string; onClick?: () => void };
 }) {
+  const ctaClass = buttonClassName("primary", "md", "mt-3");
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-2.5 rounded-2xl border border-dashed border-line-strong bg-white px-8 py-12 text-center">
+    <div className="mx-auto flex max-w-md flex-col items-center gap-2.5 rounded-panel border border-dashed border-line-strong bg-white px-8 py-12 text-center">
       <span
         className="mb-1 flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface-sunk text-forest"
         aria-hidden
@@ -352,21 +461,45 @@ export function EmptyState({
       <h2 className="text-card-title text-ink">{title}</h2>
       <p className="max-w-xs text-[14px] leading-6 text-ink-muted">{description}</p>
       {action?.href ? (
-        <Link
-          href={action.href}
-          className="mt-3 inline-flex h-12 items-center justify-center rounded-xl bg-forest px-6 text-[14px] font-bold text-white shadow-xs transition duration-150 hover:bg-deep"
-        >
+        <Link href={action.href} className={ctaClass}>
           {action.label}
         </Link>
       ) : action?.onClick ? (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="mt-3 inline-flex h-12 items-center justify-center rounded-xl bg-forest px-6 text-[14px] font-bold text-white shadow-xs transition duration-150 hover:bg-deep"
-        >
+        <button type="button" onClick={action.onClick} className={ctaClass}>
           {action.label}
         </button>
       ) : null}
+    </div>
+  );
+}
+
+export function ErrorState({
+  title,
+  description,
+  icon = "alert",
+  children,
+  className = "",
+}: {
+  title: string;
+  description: string;
+  icon?: IconName;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className={`mx-auto my-14 flex max-w-md flex-col items-center gap-2.5 rounded-panel border border-line bg-surface p-10 text-center shadow-[var(--shadow-card)] ${className}`}
+    >
+      <span
+        className="mb-1 flex h-12 w-12 items-center justify-center rounded-xl border border-danger-200 bg-danger-50 text-danger"
+        aria-hidden
+      >
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
+      <h1 className="text-card-title text-ink">{title}</h1>
+      <p className="max-w-xs text-[14px] leading-6 text-ink-muted">{description}</p>
+      {children && <div className="mt-4 flex flex-wrap justify-center gap-3">{children}</div>}
     </div>
   );
 }

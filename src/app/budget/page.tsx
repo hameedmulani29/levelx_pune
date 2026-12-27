@@ -3,7 +3,21 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { rupees, useApp } from "@/components/providers";
-import { Badge, Button, EmptyState, Field, Input, Notice, Skeleton } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Notice,
+  PageHeader,
+  ProgressBar,
+  SectionCard,
+  Skeleton,
+} from "@/components/ui";
+import { Tabs } from "@/components/ui-client";
 import type { BudgetSummary } from "@/lib/budget";
 import type { WarningLevel } from "@/lib/finance/insights";
 
@@ -104,21 +118,19 @@ export default function BudgetPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-5xl space-y-4">
-        <Skeleton className="h-48 rounded-3xl" />
-        <Skeleton className="h-56 rounded-3xl" />
-        <Skeleton className="h-56 rounded-3xl" />
+        <Skeleton className="h-16 w-56 rounded-xl" />
+        <Skeleton className="h-48 rounded-panel" />
+        <Skeleton className="h-56 rounded-panel" />
+        <Skeleton className="h-56 rounded-panel" />
       </div>
     );
   }
 
   if (error || !summary) {
     return (
-      <div className="mx-auto max-w-4xl py-10 space-y-4">
-        <Notice tone="danger">{error ?? "Budget data is unavailable."}</Notice>
-        <Button size="sm" onClick={load}>
-          Try again
-        </Button>
-      </div>
+      <ErrorState title="Budget unavailable" description={error ?? "Budget data is unavailable."}>
+        <Button onClick={load}>Try again</Button>
+      </ErrorState>
     );
   }
 
@@ -128,19 +140,17 @@ export default function BudgetPage() {
   const chartPoints = summary.period === "weekly" ? summary.dailyTrend : summary.dailyTrend.slice(-14);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge tone="brand" className="mb-2">Budget intelligence</Badge>
-          <h1 className="text-page-title text-deep">My Budget</h1>
-          <p className="text-supporting mt-0.5">
-            {summary.periodBounds.label} · Calculated deterministically from your non-cancelled orders.
-          </p>
-        </div>
-        <Button variant={editing ? "outline" : "primary"} size="sm" onClick={() => setEditing((v) => !v)}>
-          {editing ? "Close editor" : summary.configured ? "Edit budget" : "Set budget"}
-        </Button>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
+      <PageHeader
+        eyebrow={<Badge tone="brand">Budget intelligence</Badge>}
+        title="My Budget"
+        description={`${summary.periodBounds.label} · Calculated deterministically from your non-cancelled orders.`}
+        actions={
+          <Button variant={editing ? "outline" : "primary"} size="sm" onClick={() => setEditing((v) => !v)}>
+            {editing ? "Close editor" : summary.configured ? "Edit budget" : "Set budget"}
+          </Button>
+        }
+      />
 
       {!summary.configured && !editing && (
         <Notice tone="info">
@@ -149,140 +159,135 @@ export default function BudgetPage() {
       )}
 
       {editing && (
-        <form onSubmit={save} className="space-y-5 rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-          <div className="flex flex-wrap gap-2">
-            {(["weekly", "monthly"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPeriod(p)}
-                aria-pressed={period === p}
-                className={`min-h-10 rounded-full border px-5 text-[13px] font-bold capitalize transition ${
-                  period === p ? "border-forest bg-mint text-deep" : "border-line bg-white text-ink"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={`Total ${period} budget (₹)`} htmlFor="b-amount">
-              <Input
-                id="b-amount"
-                type="number"
-                min={0}
-                max={500000}
-                value={amount}
-                onChange={(e) => setAmount(Number(e.target.value) || 0)}
-                className="font-bold tabular-nums"
+        <SectionCard title="Budget settings" subtitle="Set your planning limit and optional category budgets.">
+          <form onSubmit={save} className="space-y-5">
+            <div className="space-y-2">
+              <p className="text-label text-ink">Budget period</p>
+              <Tabs
+                tabs={[
+                  { id: "weekly", label: "Weekly" },
+                  { id: "monthly", label: "Monthly" },
+                ]}
+                value={period}
+                onChange={setPeriod}
+                label="Budget period"
               />
-            </Field>
-            <Field label="Optional savings target (₹)" htmlFor="b-savings">
-              <Input
-                id="b-savings"
-                type="number"
-                min={0}
-                max={amount}
-                value={savingsTarget}
-                onChange={(e) => setSavingsTarget(Number(e.target.value) || 0)}
-                className="font-bold tabular-nums"
-              />
-            </Field>
-          </div>
-
-          <div className="space-y-2.5 border-t border-line pt-4">
-            <p className="text-[13px] font-bold text-ink">Optional category budgets (₹)</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {CATEGORY_BUDGET_KEYS.map((cat) => (
-                <label key={cat} className="block space-y-1">
-                  <span className="block truncate text-[12px] font-semibold text-ink-muted">{cat}</span>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={500000}
-                    placeholder="No limit"
-                    value={categoryBudgets[cat] ?? ""}
-                    onChange={(e) =>
-                      setCategoryBudgets((prev) => ({
-                        ...prev,
-                        [cat]: Number(e.target.value) || 0,
-                      }))
-                    }
-                    className="h-10 text-[13px] font-bold tabular-nums"
-                  />
-                </label>
-              ))}
             </div>
-          </div>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" loading={saving}>
-              Save budget
-            </Button>
-          </div>
-        </form>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={`Total ${period} budget (₹)`} htmlFor="b-amount">
+                <Input
+                  id="b-amount"
+                  type="number"
+                  min={0}
+                  max={500000}
+                  value={amount}
+                  onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                  className="font-bold tabular-nums"
+                />
+              </Field>
+              <Field label="Optional savings target (₹)" htmlFor="b-savings">
+                <Input
+                  id="b-savings"
+                  type="number"
+                  min={0}
+                  max={amount}
+                  value={savingsTarget}
+                  onChange={(e) => setSavingsTarget(Number(e.target.value) || 0)}
+                  className="font-bold tabular-nums"
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-2.5 border-t border-line pt-4">
+              <p className="text-label text-ink">Optional category budgets (₹)</p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {CATEGORY_BUDGET_KEYS.map((cat) => (
+                  <label key={cat} className="block space-y-1">
+                    <span className="block truncate text-[12px] font-semibold text-ink-muted">{cat}</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={500000}
+                      placeholder="No limit"
+                      value={categoryBudgets[cat] ?? ""}
+                      onChange={(e) =>
+                        setCategoryBudgets((prev) => ({
+                          ...prev,
+                          [cat]: Number(e.target.value) || 0,
+                        }))
+                      }
+                      className="h-10 text-[13px] font-bold tabular-nums"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" loading={saving}>
+                Save budget
+              </Button>
+            </div>
+          </form>
+        </SectionCard>
       )}
 
       {/* A. Budget Overview */}
-      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-5 lg:grid-cols-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted capitalize">{summary.period} budget</p>
-            <p className="mt-1 text-[1.9rem] font-extrabold tabular-nums text-deep">{rupees(summary.budgetAmount)}</p>
+            <p className="text-eyebrow capitalize text-ink-muted">{summary.period} budget</p>
+            <p className="mt-1 text-[1.75rem] font-extrabold tabular-nums text-deep">{rupees(summary.budgetAmount)}</p>
             <p className="text-[12px] text-ink-muted">
               Day {summary.periodBounds.daysElapsed} of {summary.periodBounds.daysTotal}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Committed spend</p>
-            <p className="mt-1 text-[1.9rem] font-extrabold tabular-nums text-ink">{rupees(summary.committedSpending)}</p>
+            <p className="text-eyebrow text-ink-muted">Committed spend</p>
+            <p className="mt-1 text-[1.75rem] font-extrabold tabular-nums text-ink">{rupees(summary.committedSpending)}</p>
             <p className="text-[12px] text-ink-muted">
               {summary.orderCount} non-cancelled order{summary.orderCount === 1 ? "" : "s"}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Completed vs. in progress</p>
-            <p className="mt-1 text-[1.25rem] font-extrabold tabular-nums text-deep">{rupees(summary.completedSpending)}</p>
-            <p className="text-[12px] text-ink-muted tabular-nums">
-              In progress: {rupees(summary.inProgressSpending)}
-            </p>
+            <p className="text-eyebrow text-ink-muted">Completed vs. in progress</p>
+            <p className="mt-1 text-[1.2rem] font-extrabold tabular-nums text-deep">{rupees(summary.completedSpending)}</p>
+            <p className="text-[12px] tabular-nums text-ink-muted">In progress: {rupees(summary.inProgressSpending)}</p>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{over ? "Over budget" : "Remaining"}</p>
-            <p className={`mt-1 text-[1.9rem] font-extrabold tabular-nums ${over ? "text-danger" : "text-forest"}`}>
+            <p className="text-eyebrow text-ink-muted">{over ? "Over budget" : "Remaining"}</p>
+            <p className={`mt-1 text-[1.75rem] font-extrabold tabular-nums ${over ? "text-danger" : "text-forest"}`}>
               {rupees(Math.abs(summary.remaining))}
             </p>
             <p className="text-[12px] text-ink-muted">{summary.percentUsed}% utilized</p>
           </div>
         </div>
 
-        <div
-          className="mt-5 h-3 w-full overflow-hidden rounded-full bg-surface-sunk"
-          role="progressbar"
-          aria-label="Budget utilization"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-        >
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${over ? "bg-danger" : pct >= 90 ? "bg-danger" : pct >= 70 ? "bg-warning-solid" : "bg-forest"}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+        <ProgressBar
+          value={pct}
+          label="Budget utilization"
+          tone={over || pct >= 90 ? "danger" : pct >= 70 ? "warning" : "brand"}
+          size="lg"
+          className="mt-5"
+        />
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
           <span>
             Unchecked-out cart items are not deducted.
             {summary.cancelledExcluded.count > 0 && (
-              <> · {summary.cancelledExcluded.count} cancelled order{summary.cancelledExcluded.count === 1 ? "" : "s"} ({rupees(summary.cancelledExcluded.amount)}) excluded.</>
+              <>
+                {" "}
+                · {summary.cancelledExcluded.count} cancelled order{summary.cancelledExcluded.count === 1 ? "" : "s"} (
+                {rupees(summary.cancelledExcluded.amount)}) excluded.
+              </>
             )}
           </span>
           {summary.projection.remainingDailyAllowance != null && summary.periodBounds.daysRemaining > 0 && (
-            <span className="font-semibold text-deep tabular-nums">
+            <span className="font-semibold tabular-nums text-deep">
               Safe daily room: ~{rupees(summary.projection.remainingDailyAllowance)}/day
             </span>
           )}
@@ -327,26 +332,18 @@ export default function BudgetPage() {
 
       {/* C. Spending Trends & Projection */}
       <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-        <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-card-title text-deep">Spending trend</h2>
-              <p className="text-[12px] text-ink-muted">
-                Daily committed spend ({summary.period === "weekly" ? "this week" : `last ${chartPoints.length} elapsed days`}).
-              </p>
-            </div>
-            {summary.comparison.available && summary.comparison.deltaAmount != null && (
-              <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
-                  summary.comparison.deltaAmount > 0 ? "bg-coral-50 text-coral-700" : "bg-mint text-deep"
-                }`}
-              >
+        <SectionCard
+          title="Spending trend"
+          subtitle={`Daily committed spend (${summary.period === "weekly" ? "this week" : `last ${chartPoints.length} elapsed days`}).`}
+          action={
+            summary.comparison.available && summary.comparison.deltaAmount != null ? (
+              <Badge tone={summary.comparison.deltaAmount > 0 ? "coral" : "brand"}>
                 {summary.comparison.deltaAmount > 0 ? "+" : ""}
                 {rupees(summary.comparison.deltaAmount)} vs. {summary.comparison.previousEquivalentLabel}
-              </span>
-            )}
-          </div>
-
+              </Badge>
+            ) : undefined
+          }
+        >
           {summary.orderCount === 0 ? (
             <p className="rounded-2xl bg-surface-sunk px-4 py-8 text-center text-[13px] text-ink-muted">
               No committed orders in {summary.periodBounds.label} yet.
@@ -356,7 +353,7 @@ export default function BudgetPage() {
               {chartPoints.map((pt) => {
                 const heightPct = pt.amountPaise > 0 ? Math.max(8, Math.round((pt.amountPaise / maxDailyPaise) * 100)) : 3;
                 return (
-                  <div key={pt.dateKey} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5 min-w-0">
+                  <div key={pt.dateKey} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
                     <div
                       title={`${pt.label}: ${rupees(pt.amount)} (${pt.orderCount} order${pt.orderCount === 1 ? "" : "s"})`}
                       className={`w-full max-w-10 rounded-t-lg transition-all ${pt.amountPaise > 0 ? "bg-forest" : "bg-surface-sunk"}`}
@@ -370,30 +367,29 @@ export default function BudgetPage() {
               })}
             </div>
           )}
+          <p className="mt-3 text-[12px] leading-5 text-ink-muted">{summary.comparison.note}</p>
+        </SectionCard>
 
-          <p className="mt-3 text-[12px] text-ink-muted">{summary.comparison.note}</p>
-        </section>
-
-        <section className="flex flex-col justify-between rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+        <section className="flex flex-col justify-between rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-card-title text-deep">Spending pace</h2>
+              <h2 className="text-section-title text-deep">Spending pace</h2>
               <Badge tone="neutral">Estimate</Badge>
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Average per elapsed day</p>
+              <p className="text-eyebrow text-ink-muted">Average per elapsed day</p>
               <p className="mt-0.5 text-[1.6rem] font-extrabold tabular-nums text-deep">
                 {rupees(summary.projection.dailyAverage)}
                 <span className="text-[13px] font-semibold text-ink-muted">/day</span>
               </p>
             </div>
             {summary.projection.available && summary.projection.projectedTotal != null ? (
-              <div className="rounded-2xl bg-surface-sunk p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Projected {summary.period} total</p>
+              <Card variant="soft" className="p-3.5">
+                <p className="text-eyebrow text-ink-muted">Projected {summary.period} total</p>
                 <p className={`mt-0.5 text-[1.35rem] font-extrabold tabular-nums ${summary.projection.likelyToExceed ? "text-danger" : "text-forest"}`}>
                   {rupees(summary.projection.projectedTotal)}
                 </p>
-              </div>
+              </Card>
             ) : (
               <p className="rounded-2xl bg-surface-sunk p-3.5 text-[12px] text-ink-secondary">
                 {summary.projection.assumption}
@@ -408,14 +404,13 @@ export default function BudgetPage() {
 
       {/* D. Actionable Savings Suggestions */}
       {summary.savingsSuggestions.length > 0 && (
-        <section className="space-y-3 rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-          <div>
-            <h2 className="text-card-title text-deep">Actionable savings ideas</h2>
-            <p className="text-[12px] text-ink-muted">Grounded strictly in your purchase history and live store pricing.</p>
-          </div>
+        <SectionCard
+          title="Actionable savings ideas"
+          subtitle="Grounded strictly in your purchase history and live store pricing."
+        >
           <div className="grid gap-3 md:grid-cols-2">
             {summary.savingsSuggestions.map((s) => (
-              <div key={s.id} className="flex flex-col justify-between gap-2 rounded-2xl border border-line bg-canvas p-4">
+              <div key={s.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-canvas p-4">
                 <div>
                   <p className="text-[13px] font-extrabold text-deep">{s.title}</p>
                   <p className="mt-1 text-[13px] leading-5 text-ink-secondary">{s.message}</p>
@@ -423,24 +418,24 @@ export default function BudgetPage() {
                 {s.alternative && (
                   <Link
                     href={`/p/${s.alternative.productId}`}
-                    className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-mint px-2.5 py-1 text-[12px] font-bold text-deep hover:bg-brand-100"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-brand-200 bg-mint px-2.5 py-1.5 text-[12px] font-bold text-deep transition hover:bg-brand-100"
                   >
-                    View {s.alternative.name} ({rupees(s.alternative.price)}) →
+                    View {s.alternative.name} ({rupees(s.alternative.price)})
+                    <Icon name="chevron-right" className="h-3.5 w-3.5" />
                   </Link>
                 )}
               </div>
             ))}
           </div>
-        </section>
+        </SectionCard>
       )}
 
       {/* E. Category Breakdown & Recent Activity */}
       <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-          <div className="mb-4">
-            <h2 className="text-card-title text-deep">Category spending</h2>
-            <p className="text-[12px] text-ink-muted">Item-level spend from non-cancelled orders (excludes delivery fees).</p>
-          </div>
+        <SectionCard
+          title="Category spending"
+          subtitle="Item-level spend from non-cancelled orders (excludes delivery fees)."
+        >
           {summary.categorySpend.length === 0 ? (
             <p className="text-[14px] text-ink-muted">Place an order to see real spending broken down by category.</p>
           ) : (
@@ -452,26 +447,20 @@ export default function BudgetPage() {
                     <div className="flex items-baseline justify-between gap-2 text-[13px] font-bold">
                       <span className="truncate text-ink">
                         {c.category}
-                        <span className="ml-1.5 text-[11px] font-semibold text-ink-muted">({c.itemCount} item{c.itemCount === 1 ? "" : "s"})</span>
+                        <span className="ml-1.5 text-[11px] font-semibold text-ink-muted">
+                          ({c.itemCount} item{c.itemCount === 1 ? "" : "s"})
+                        </span>
                       </span>
                       <span className={`shrink-0 tabular-nums ${catOver ? "text-danger" : "text-ink-secondary"}`}>
                         {rupees(c.amount)}
                         {c.budget ? ` / ${rupees(c.budget)}` : ` (${c.sharePct}%)`}
                       </span>
                     </div>
-                    <div
-                      className="h-2.5 w-full overflow-hidden rounded-full bg-surface-sunk"
-                      role="progressbar"
-                      aria-label={`${c.category} spending`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={c.budget ? Math.min(100, Math.round((c.amount / c.budget) * 100)) : c.sharePct}
-                    >
-                      <div
-                        className={`h-full rounded-full ${catOver ? "bg-danger" : "bg-forest"}`}
-                        style={{ width: `${c.budget ? Math.min(100, Math.round((c.amount / c.budget) * 100)) : c.sharePct}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      value={c.budget ? Math.min(100, Math.round((c.amount / c.budget) * 100)) : c.sharePct}
+                      label={`${c.category} spending`}
+                      tone={catOver ? "danger" : "brand"}
+                    />
                     {c.deltaAmount != null && c.deltaAmount !== 0 && (
                       <p className={`text-[11px] font-semibold ${c.isRising ? "text-coral-700" : "text-ink-muted"}`}>
                         {c.deltaAmount > 0 ? "+" : ""}
@@ -483,15 +472,19 @@ export default function BudgetPage() {
               })}
             </ul>
           )}
-        </section>
+        </SectionCard>
 
-        <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-card-title text-deep">Recent purchases</h2>
-            <Link href="/orders" className="text-[12px] font-bold text-forest hover:underline">
-              All orders ›
+        <SectionCard
+          title="Recent purchases"
+          action={
+            <Link
+              href="/orders"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-bold text-forest transition hover:bg-mint"
+            >
+              All orders <Icon name="chevron-right" className="h-3.5 w-3.5" />
             </Link>
-          </div>
+          }
+        >
           {summary.recentPurchases.length === 0 ? (
             <p className="text-[14px] text-ink-muted">No non-cancelled purchases tracked in this period yet.</p>
           ) : (
@@ -511,7 +504,7 @@ export default function BudgetPage() {
               ))}
             </ul>
           )}
-        </section>
+        </SectionCard>
       </div>
     </div>
   );

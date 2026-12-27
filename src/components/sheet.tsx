@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "./icons";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -103,7 +104,7 @@ export function Sheet({
         type="button"
         aria-label="Close"
         tabIndex={-1}
-        className="animate-fade-in absolute inset-0 bg-ink/40 backdrop-blur-[1px]"
+        className="animate-fade-in absolute inset-0 bg-overlay backdrop-blur-[1px]"
         onClick={onClose}
       />
       <div
@@ -119,7 +120,7 @@ export function Sheet({
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line text-ink transition hover:bg-canvas"
               aria-label="Close panel"
             >
-              ←
+              <Icon name="chevron-left" className="h-4 w-4" />
             </button>
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold text-ink">{title}</h2>

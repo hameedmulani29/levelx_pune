@@ -175,6 +175,8 @@ function sanitizeActionUrl(url: string | null | undefined): string | null {
 /**
  * Idempotent DB-level notification creation backed by UNIQUE index `notif_dedupe_uidx`.
  * Respects user category preferences (never writes new notifications for disabled categories).
+ * Uses targeted `ON CONFLICT(dedupe_key)` so ONLY deduplication conflicts are ignored;
+ * unexpected CHECK, NOT NULL, or foreign-key errors surface instead of being swallowed.
  * Returns `{ created: true, id }` if inserted, or `{ created: false }` if skipped/deduplicated.
  */
 export function createNotificationIdempotent(params: {
@@ -188,6 +190,9 @@ export function createNotificationIdempotent(params: {
   expiresAt?: string | null;
   createdAt?: string;
 }): { created: boolean; id?: number } {
+  if (!(NOTIFICATION_CATEGORIES as readonly string[]).includes(params.category)) {
+    throw new Error(`Invalid notification category: ${String(params.category)}`);
+  }
   const prefs = getNotificationPreferences(params.userId);
   if (!isCategoryEnabled(prefs, params.category)) {
     return { created: false };
@@ -201,9 +206,10 @@ export function createNotificationIdempotent(params: {
   const sqlite = getSqlite();
   const info = sqlite
     .prepare(
-      `INSERT OR IGNORE INTO in_app_notifications
+      `INSERT INTO in_app_notifications
          (user_id, type, title, body, meta, action_url, dedupe_key, read, dismissed, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
+       ON CONFLICT(dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
     )
     .run(
       params.userId,

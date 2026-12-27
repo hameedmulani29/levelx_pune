@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { NotificationView } from "@/lib/notifications";
+import { Icon } from "./icons";
 import { useApp } from "./providers";
 
 export function NotificationBell() {
@@ -50,7 +51,7 @@ export function NotificationBell() {
         aria-expanded={open}
         className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-sunk text-ink-secondary transition duration-150 hover:border-forest/40 hover:bg-mint hover:text-deep"
       >
-        <BellIcon className="h-4.5 w-4.5" />
+        <Icon name="bell" className="h-[18px] w-[18px]" />
         {unreadCount > 0 && (
           <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-coral px-1 text-[10px] font-extrabold text-white shadow-xs">
             {unreadCount > 99 ? "99+" : unreadCount}
@@ -101,14 +102,5 @@ export function NotificationBell() {
         </>
       )}
     </div>
-  );
-}
-
-function BellIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-    </svg>
   );
 }

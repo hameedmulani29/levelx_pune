@@ -26,23 +26,43 @@ export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: 
 
 export async function getLocation(): Promise<DeliveryLocation | null> {
   const raw = (await cookies()).get(LOCATION_COOKIE)?.value;
-  if (!raw) return null;
+  if (!raw || raw.length > 2048) return null;
   try {
     const parsed = JSON.parse(decodeURIComponent(raw)) as Partial<DeliveryLocation>;
     if (
       typeof parsed?.lat !== "number" ||
+      !Number.isFinite(parsed.lat) ||
+      parsed.lat < -90 ||
+      parsed.lat > 90 ||
       typeof parsed?.lng !== "number" ||
+      !Number.isFinite(parsed.lng) ||
+      parsed.lng < -180 ||
+      parsed.lng > 180 ||
       typeof parsed?.label !== "string"
     ) {
       return null;
     }
+    const label = parsed.label.trim().slice(0, 120);
+    if (!label) return null;
+    const storeId =
+      typeof parsed.storeId === "number" && Number.isInteger(parsed.storeId) && parsed.storeId > 0
+        ? parsed.storeId
+        : null;
+    const etaMinutes =
+      typeof parsed.etaMinutes === "number" && Number.isFinite(parsed.etaMinutes) && parsed.etaMinutes > 0 && parsed.etaMinutes <= 240
+        ? Math.round(parsed.etaMinutes)
+        : null;
+    const addressId =
+      typeof parsed.addressId === "number" && Number.isInteger(parsed.addressId) && parsed.addressId > 0
+        ? parsed.addressId
+        : null;
     return {
-      label: parsed.label,
+      label,
       lat: parsed.lat,
       lng: parsed.lng,
-      storeId: typeof parsed.storeId === "number" ? parsed.storeId : null,
-      etaMinutes: typeof parsed.etaMinutes === "number" ? parsed.etaMinutes : null,
-      addressId: typeof parsed.addressId === "number" ? parsed.addressId : null,
+      storeId,
+      etaMinutes,
+      addressId,
     };
   } catch {
     return null;

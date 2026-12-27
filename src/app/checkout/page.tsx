@@ -5,7 +5,18 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ProductVisual } from "@/components/product-visual";
 import { rupees, useApp, useCart } from "@/components/providers";
-import { Badge, Button, EmptyState, Input, Notice, Select } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  Notice,
+  PageHeader,
+  SectionCard,
+  Select,
+  Skeleton,
+} from "@/components/ui";
 import { PRESET_LOCATIONS } from "@/lib/config";
 import type { Bill, PricedCart } from "@/lib/types";
 
@@ -148,41 +159,54 @@ export default function CheckoutPage() {
   const bill = session?.bill;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/" className="inline-flex items-center gap-1 text-[12px] font-semibold text-ink-muted transition hover:text-forest">
-            <Icon name="arrow-right" className="h-3.5 w-3.5 rotate-180" />
-            Continue shopping
-          </Link>
-          <h1 className="text-page-title mt-1 text-deep">Checkout</h1>
-        </div>
-        <ol className="flex items-center gap-2 text-[12px] font-bold" aria-label="Checkout progress">
-          <li className={`rounded-lg px-3 py-1.5 ${step === "address" ? "bg-forest text-white" : "bg-mint text-deep"}`}>
-            1. Address
-          </li>
-          <li className="text-line-strong" aria-hidden>
-            —
-          </li>
-          <li className={`rounded-lg px-3 py-1.5 ${step === "pay" ? "bg-forest text-white" : "border border-line bg-white text-ink-muted"}`}>
-            2. Payment
-          </li>
-        </ol>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
+      <Link
+        href="/s"
+        className="inline-flex items-center gap-1 text-[12px] font-semibold text-ink-muted transition hover:text-forest"
+      >
+        <Icon name="chevron-left" className="h-3.5 w-3.5" />
+        Continue shopping
+      </Link>
+      <PageHeader
+        eyebrow={<Badge tone="brand">Simulated payment</Badge>}
+        title="Checkout"
+        description="Prices, stock and totals are verified by the server before you pay. No real payment is charged."
+        actions={
+          <ol className="flex items-center gap-2 text-[12px] font-bold" aria-label="Checkout progress">
+            <li
+              aria-current={step === "address" ? "step" : undefined}
+              className={`rounded-lg px-3 py-1.5 ${step === "address" ? "bg-forest text-white" : "bg-mint text-deep"}`}
+            >
+              1. Address
+            </li>
+            <li className="text-line-strong" aria-hidden>
+              —
+            </li>
+            <li
+              aria-current={step === "pay" ? "step" : undefined}
+              className={`rounded-lg px-3 py-1.5 ${
+                step === "pay" ? "bg-forest text-white" : "border border-line bg-white text-ink-muted"
+              }`}
+            >
+              2. Payment
+            </li>
+          </ol>
+        }
+      />
 
-      <div className="grid gap-6 md:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      <div className="grid gap-5 md:grid-cols-[1fr_340px]">
+        <div className="min-w-0 space-y-4">
           {step === "address" ? (
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <SectionCard title="Select delivery address" subtitle="Stock and fees are checked for the nearest store.">
               <fieldset>
-                <legend className="mb-4 text-lg font-bold text-ink">Select delivery address</legend>
+                <legend className="sr-only">Select delivery address</legend>
                 {addresses === null ? (
-                  <div className="space-y-2.5">
-                    <div className="skeleton h-16 rounded-xl" />
-                    <div className="skeleton h-16 rounded-xl" />
+                  <div className="space-y-2.5" role="status" aria-label="Loading addresses">
+                    <Skeleton className="h-16 rounded-xl" />
+                    <Skeleton className="h-16 rounded-xl" />
                   </div>
                 ) : addresses.length === 0 ? (
-                  <p className="mb-3 rounded-xl border border-dashed border-line-strong bg-canvas p-4 text-sm text-ink-muted">
+                  <p className="mb-3 rounded-xl border border-dashed border-line-strong bg-canvas p-4 text-[13px] text-ink-muted">
                     No saved addresses yet. Add your first delivery address below.
                   </p>
                 ) : (
@@ -190,22 +214,22 @@ export default function CheckoutPage() {
                     {addresses.map((a) => (
                       <li key={a.id}>
                         <label
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition duration-[var(--duration-fast)] ${
                             addressId === a.id
-                              ? "border-brand bg-brand-50/70 ring-1 ring-brand/20"
-                              : "border-line hover:border-brand/40"
+                              ? "border-forest bg-mint/60 ring-1 ring-forest/20"
+                              : "border-line hover:border-forest/35"
                           }`}
                         >
                           <input
                             type="radio"
                             name="addr"
-                            className="mt-1 h-4 w-4 accent-brand"
+                            className="mt-1 h-[18px] w-[18px] accent-forest"
                             checked={addressId === a.id}
                             onChange={() => setAddressId(a.id)}
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-ink">{a.label}</p>
-                            <p className="mt-0.5 text-xs text-ink-muted">
+                            <p className="text-[14px] font-bold text-ink">{a.label}</p>
+                            <p className="mt-0.5 text-[12px] text-ink-muted">
                               {a.line1}
                               {a.area ? `, ${a.area}` : ""}
                             </p>
@@ -228,16 +252,13 @@ export default function CheckoutPage() {
               {changed && (
                 <Notice tone="warning" className="mt-4">
                   <p className="font-bold">Stock differs at this address&apos;s nearest store</p>
-                  <p className="mt-1 text-xs">
-                    {changed.bill.lines.length} item(s) are available there for {rupees(changed.bill.grandTotal)}. Confirm to update your cart.
+                  <p className="mt-1 text-[12px]">
+                    {changed.bill.lines.length} item(s) are available there for {rupees(changed.bill.grandTotal)}. Confirm
+                    to update your cart.
                   </p>
-                  <button
-                    type="button"
-                    onClick={acceptChanges}
-                    className="mt-3 h-9 rounded-lg bg-warning-solid px-3.5 text-xs font-bold text-white transition hover:opacity-90"
-                  >
+                  <Button variant="outline" size="sm" onClick={acceptChanges} className="mt-3">
                     Accept updated cart
-                  </button>
+                  </Button>
                 </Notice>
               )}
 
@@ -249,134 +270,133 @@ export default function CheckoutPage() {
                 className="mt-5 w-full"
               >
                 {busy ? "Verifying stock & prices…" : "Continue to payment"}
+                {!busy && <Icon name="arrow-right" className="h-4 w-4" />}
               </Button>
-            </section>
+            </SectionCard>
           ) : (
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
-              <button
-                type="button"
-                onClick={() => setStep("address")}
-                className="mb-3 inline-flex min-h-8 items-center text-xs font-semibold text-ink-muted hover:text-forest"
-              >
-                ← Change delivery address
-              </button>
+            <SectionCard title="Select payment method" subtitle="Choose how you would like to pay in this demo.">
+              <Button variant="ghost" size="sm" onClick={() => setStep("address")} className="mb-3 px-2">
+                <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                Change delivery address
+              </Button>
               <fieldset>
-                <legend className="mb-4 text-lg font-bold text-ink">Select payment method</legend>
+                <legend className="sr-only">Select payment method</legend>
                 <div className="space-y-2.5">
                   {METHODS.map((m) => (
                     <label
                       key={m.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition duration-[var(--duration-fast)] ${
                         method === m.id
-                          ? "border-brand bg-brand-50/70 ring-1 ring-brand/20"
-                          : "border-line hover:border-brand/40"
+                          ? "border-forest bg-mint/60 ring-1 ring-forest/20"
+                          : "border-line hover:border-forest/35"
                       }`}
                     >
                       <input
                         type="radio"
                         name="pm"
-                        className="h-4 w-4 accent-brand"
+                        className="h-[18px] w-[18px] accent-forest"
                         checked={method === m.id}
                         onChange={() => setMethod(m.id)}
                       />
                       <div>
-                        <p className="text-sm font-bold text-ink">{m.label}</p>
-                        <p className="text-xs text-ink-muted">{m.sub}</p>
+                        <p className="text-[14px] font-bold text-ink">{m.label}</p>
+                        <p className="text-[12px] text-ink-muted">{m.sub}</p>
                       </div>
                     </label>
                   ))}
                 </div>
               </fieldset>
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-sun-200 bg-sun-50 p-3 text-xs font-medium text-sun-700">
-                <Badge tone="sun">Demo</Badge>
-                <span>Test payment environment — no real payment is charged.</span>
-              </div>
-              <Button
-                type="button"
-                disabled={!method}
-                loading={busy}
-                onClick={() => pay("success")}
-                className="mt-4 w-full"
-              >
+              <Notice tone="warning" className="mt-4 text-[13px]">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <Badge tone="sun">Demo</Badge>
+                  <span>Test payment environment — no real payment is charged and no order is fulfilled.</span>
+                </span>
+              </Notice>
+              <Button type="button" disabled={!method} loading={busy} onClick={() => pay("success")} className="mt-4 w-full">
                 {busy ? "Placing order…" : `Pay ${rupees(session?.amount ?? 0)}`}
               </Button>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 disabled={!method || busy}
                 onClick={() => pay("fail")}
-                className="mt-2.5 min-h-9 w-full text-center text-xs font-medium text-ink-muted underline transition hover:text-danger disabled:opacity-50"
+                className="mt-2.5 w-full text-ink-muted"
               >
                 Simulate a failed payment
-              </button>
-            </section>
+              </Button>
+            </SectionCard>
           )}
           {error && <Notice tone="danger">{error}</Notice>}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-line bg-white p-5 text-sm shadow-[var(--shadow-card)] md:sticky md:top-24">
-          <h2 className="mb-3 text-base font-bold text-ink">Order summary</h2>
-          {bill ? (
-            <>
-              <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-                {bill.lines.map((l) => (
-                  <div key={l.variantId} className="flex items-center justify-between gap-2 text-[13px]">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <ProductVisual name={l.name} emoji={l.emoji} size="sm" />
-                      <span className="min-w-0 text-ink">
-                        <span className="font-medium">{l.qty} × {l.name}</span>{" "}
-                        <span className="text-xs text-ink-muted">{l.unit}</span>
-                      </span>
+        <aside className="h-fit md:sticky md:top-24">
+          <SectionCard title="Order summary">
+            {bill ? (
+              <>
+                <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                  {bill.lines.map((l) => (
+                    <div key={l.variantId} className="flex items-center justify-between gap-2 text-[13px]">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <ProductVisual name={l.name} emoji={l.emoji} size="sm" />
+                        <span className="min-w-0 text-ink">
+                          <span className="font-medium">
+                            {l.qty} × {l.name}
+                          </span>{" "}
+                          <span className="text-[11px] text-ink-muted">{l.unit}</span>
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums">{rupees(l.lineTotal)}</span>
                     </div>
-                    <span className="shrink-0 font-semibold tabular-nums">{rupees(l.lineTotal)}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-[13px] text-ink-secondary">
-                <Line k="Items total" v={bill.itemsTotal} />
-                <Line k="Delivery fee" v={bill.deliveryFee} freeLabel="FREE" />
-                <Line k="Handling fee" v={bill.handlingFee} />
-                {bill.smallCartFee > 0 && <Line k="Small cart fee" v={bill.smallCartFee} />}
-                {bill.surgeFee > 0 && <Line k="Surge fee" v={bill.surgeFee} />}
-                {bill.tip > 0 && <Line k="Delivery partner tip" v={bill.tip} />}
-                {bill.donation > 0 && <Line k="Feeding donation" v={bill.donation} />}
-              </div>
-              <div className="mt-3 flex justify-between border-t border-line pt-3 text-base font-bold text-ink">
-                <span>To pay</span>
-                <span className="tabular-nums">{rupees(session.amount)}</span>
-              </div>
-              {bill.savings > 0 && (
-                <p className="mt-2.5 rounded-xl bg-success-50 p-2 text-center text-xs font-bold text-brand-700">
-                  Saving {rupees(bill.savings)} on this order
-                </p>
-              )}
-              <p className="mt-3 text-xs text-ink-muted">Estimated arrival: ~{session.etaMinutes} minutes.</p>
-            </>
-          ) : (
-            <>
-              <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-                {cart.items.map((i) => (
-                  <div key={i.variantId} className="flex items-center justify-between gap-2 text-[13px]">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <ProductVisual name={i.name} emoji={i.emoji} size="sm" />
-                      <span className="min-w-0 text-ink">
-                        {i.qty} × {i.name}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-semibold tabular-nums">{rupees(i.qty * i.price)}</span>
-                  </div>
-                ))}
-              </div>
-              {(cart.tip > 0 || cart.donate) && (
-                <div className="mt-3 space-y-1 border-t border-line pt-2.5 text-xs text-ink-secondary">
-                  {cart.tip > 0 && <Line k="Rider tip (selected)" v={cart.tip} />}
-                  {cart.donate && <Line k="Charity donation" v={1} />}
+                  ))}
                 </div>
-              )}
-              <p className="mt-3 rounded-xl border border-line bg-canvas p-2.5 text-xs text-ink-muted">
-                Exact stock, delivery fee, and final total are confirmed once you select an address.
-              </p>
-            </>
-          )}
+                <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-[13px] text-ink-secondary">
+                  <Line k="Items total" v={bill.itemsTotal} />
+                  <Line k="Delivery fee" v={bill.deliveryFee} freeLabel="FREE" />
+                  <Line k="Handling fee" v={bill.handlingFee} />
+                  {bill.smallCartFee > 0 && <Line k="Small cart fee" v={bill.smallCartFee} />}
+                  {bill.surgeFee > 0 && <Line k="Surge fee" v={bill.surgeFee} />}
+                  {bill.tip > 0 && <Line k="Delivery partner tip" v={bill.tip} />}
+                  {bill.donation > 0 && <Line k="Feeding donation" v={bill.donation} />}
+                </div>
+                <div className="mt-3 flex justify-between border-t border-line pt-3 text-[15px] font-bold text-ink">
+                  <span>To pay</span>
+                  <span className="tabular-nums">{rupees(session!.amount)}</span>
+                </div>
+                {bill.savings > 0 && (
+                  <p className="mt-2.5 rounded-xl bg-success-50 p-2 text-center text-[12px] font-bold text-deep">
+                    Saving {rupees(bill.savings)} on this order
+                  </p>
+                )}
+                <p className="mt-3 text-[12px] text-ink-muted">Estimated arrival: ~{session?.etaMinutes} minutes.</p>
+              </>
+            ) : (
+              <>
+                <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                  {cart.items.map((i) => (
+                    <div key={i.variantId} className="flex items-center justify-between gap-2 text-[13px]">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <ProductVisual name={i.name} emoji={i.emoji} size="sm" />
+                        <span className="min-w-0 text-ink">
+                          {i.qty} × {i.name}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-semibold tabular-nums">{rupees(i.qty * i.price)}</span>
+                    </div>
+                  ))}
+                </div>
+                {(cart.tip > 0 || cart.donate) && (
+                  <div className="mt-3 space-y-1 border-t border-line pt-2.5 text-[12px] text-ink-secondary">
+                    {cart.tip > 0 && <Line k="Rider tip (selected)" v={cart.tip} />}
+                    {cart.donate && <Line k="Charity donation" v={1} />}
+                  </div>
+                )}
+                <p className="mt-3 rounded-xl border border-line bg-canvas p-2.5 text-[12px] text-ink-muted">
+                  Exact stock, delivery fee, and final total are confirmed once you select an address.
+                </p>
+              </>
+            )}
+          </SectionCard>
         </aside>
       </div>
     </div>
@@ -415,53 +435,53 @@ function NewAddress({ onSaved }: { onSaved: (a: Address) => void }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm font-bold text-forest hover:underline">
-        <Icon name="map-pin" className="h-4 w-4" />
+      <Button variant="outline" size="sm" className="mt-4" onClick={() => setOpen(true)}>
+        <Icon name="plus" className="h-3.5 w-3.5" />
         Add a new address
-      </button>
+      </Button>
     );
   }
   return (
-    <form onSubmit={save} className="mt-4 space-y-3 rounded-xl border border-line bg-canvas/70 p-4 text-sm">
-      <div className="flex items-center justify-between">
-        <span className="font-bold text-ink">New delivery address</span>
-        <button type="button" onClick={() => setOpen(false)} className="min-h-8 px-1 text-xs font-semibold text-ink-muted hover:text-ink">
+    <form onSubmit={save} className="mt-4 space-y-3 rounded-2xl border border-line bg-canvas/70 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[14px] font-bold text-ink">New delivery address</span>
+        <Button variant="ghost" size="sm" className="h-8 px-2 text-[12px]" onClick={() => setOpen(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {["Home", "Work", "Other"].map((l) => (
           <button
             type="button"
             key={l}
             onClick={() => setForm({ ...form, label: l })}
             aria-pressed={form.label === l}
-            className={`min-h-9 rounded-full border px-4 text-xs font-bold transition ${
-              form.label === l ? "border-brand bg-brand-50 text-brand-700" : "border-line bg-white text-ink"
+            className={`min-h-10 rounded-xl border px-4 text-[12px] font-bold transition duration-[var(--duration-fast)] ${
+              form.label === l ? "border-forest bg-mint text-deep" : "border-line bg-white text-ink hover:border-forest/35"
             }`}
           >
             {l}
           </button>
         ))}
       </div>
-      <Input
-        required
-        minLength={3}
-        value={form.line1}
-        onChange={(e) => setForm({ ...form, line1: e.target.value })}
-        placeholder="Flat / house no., building, street"
-        aria-label="Street address"
-      />
-      <Select
-        value={form.area}
-        onChange={(e) => setForm({ ...form, area: e.target.value })}
-        aria-label="Area"
-      >
-        {PRESET_LOCATIONS.map((p) => (
-          <option key={p.label}>{p.label}</option>
-        ))}
-      </Select>
-      {error && <p role="alert" className="text-xs font-semibold text-danger">{error}</p>}
+      <Field label="Street address" htmlFor="addr-line1">
+        <Input
+          id="addr-line1"
+          required
+          minLength={3}
+          value={form.line1}
+          onChange={(e) => setForm({ ...form, line1: e.target.value })}
+          placeholder="Flat / house no., building, street"
+        />
+      </Field>
+      <Field label="Delivery area" htmlFor="addr-area">
+        <Select id="addr-area" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })}>
+          {PRESET_LOCATIONS.map((p) => (
+            <option key={p.label}>{p.label}</option>
+          ))}
+        </Select>
+      </Field>
+      {error && <p role="alert" className="text-[12px] font-semibold text-danger">{error}</p>}
       <Button type="submit" loading={saving} className="w-full">
         {saving ? "Saving…" : "Save address"}
       </Button>
@@ -472,7 +492,7 @@ function NewAddress({ onSaved }: { onSaved: (a: Address) => void }) {
 const Line = ({ k, v, freeLabel }: { k: string; v: number; freeLabel?: string }) => (
   <div className="flex justify-between">
     <span>{k}</span>
-    <span className={`tabular-nums ${v === 0 && freeLabel ? "font-bold text-brand-700" : "font-medium text-ink"}`}>
+    <span className={`tabular-nums ${v === 0 && freeLabel ? "font-bold text-forest" : "font-medium text-ink"}`}>
       {v === 0 && freeLabel ? freeLabel : rupees(v)}
     </span>
   </div>

@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "./config";
-import { getDb, schema } from "./db";
+import { getDb, getSqlite, schema } from "./db";
 
 const SESSION_DAYS = 30;
 const SCRYPT_KEYLEN = 64;
@@ -110,30 +110,38 @@ export function findUserByEmail(email: string) {
 }
 
 export function createUserRecord(input: { email: string; password: string; name?: string }): SessionUser {
+  const sqlite = getSqlite();
   const db = getDb();
   const id = crypto.randomUUID();
   const email = input.email.trim().toLowerCase();
+  const name = input.name?.trim() || null;
   const now = new Date().toISOString();
-  db.insert(schema.users)
-    .values({
-      id,
-      email,
-      passwordHash: hashPassword(input.password),
-      name: input.name?.trim() || null,
-      phone: null,
-      createdAt: now,
-    })
-    .run();
-  db.insert(schema.userPreferences)
-    .values({
-      userId: id,
-      diet: "none",
-      allergies: "[]",
-      preferredCategories: "[]",
-      shoppingFrequency: "weekly",
-      onboardingCompleted: false,
-      updatedAt: now,
-    })
-    .run();
-  return { id, email, name: input.name?.trim() || null, phone: null };
+  const passwordHash = hashPassword(input.password);
+
+  const tx = sqlite.transaction(() => {
+    db.insert(schema.users)
+      .values({
+        id,
+        email,
+        passwordHash,
+        name,
+        phone: null,
+        createdAt: now,
+      })
+      .run();
+    db.insert(schema.userPreferences)
+      .values({
+        userId: id,
+        diet: "none",
+        allergies: "[]",
+        preferredCategories: "[]",
+        shoppingFrequency: "weekly",
+        onboardingCompleted: false,
+        updatedAt: now,
+      })
+      .run();
+  });
+  tx.immediate();
+
+  return { id, email, name, phone: null };
 }

@@ -5,7 +5,8 @@
  * - Safe methods (GET, HEAD, OPTIONS) are never blocked.
  * - Never blindly trusts the incoming Host header.
  * - Validates Origin against an explicit allowlist (APP_ORIGIN / ALLOWED_ORIGINS,
- *   plus localhost / 127.0.0.1 defaults when running locally).
+ *   plus any localhost / 127.0.0.1 port in local development, so the dev
+ *   server can run on a non-3000 port).
  * - Deliberately handles missing Origin headers: rejects by default unless
  *   explicitly authenticated via INTERNAL_API_TOKEN (server-to-server) or
  *   marked `Sec-Fetch-Site: same-origin` by a modern browser.
@@ -26,6 +27,39 @@ export function parseOrigin(value: string | null): string | null {
   }
 }
 
+function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+function isOriginAllowed(
+  origin: string,
+  allowedOrigins: Set<string>,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (allowedOrigins.has(origin)) return true;
+  return env.NODE_ENV !== "production" && isLoopbackOrigin(origin);
+}
+
+export function sanitizeInternalNextPath(raw: string | null | undefined, fallback = "/"): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, "http://zuno.local");
+    if (parsed.origin !== "http://zuno.local") return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 export function getAllowedOrigins(env: Record<string, string | undefined> = process.env): Set<string> {
   const allowed = new Set<string>();
   const rawList = [env.APP_ORIGIN, env.NEXT_PUBLIC_APP_URL, ...(env.ALLOWED_ORIGINS?.split(",") ?? [])];
@@ -35,8 +69,8 @@ export function getAllowedOrigins(env: Record<string, string | undefined> = proc
     if (parsed) allowed.add(parsed);
   }
 
-  // Only add localhost defaults when no production origins are configured or outside production.
-  if (allowed.size === 0 || env.NODE_ENV !== "production") {
+  // Only allow localhost defaults outside production (fail closed in production when unset).
+  if (env.NODE_ENV !== "production") {
     for (const local of DEFAULT_LOCAL_ORIGINS) {
       allowed.add(local);
     }
@@ -95,7 +129,7 @@ export function validateRequestOrigin(
     if (!parsedOrigin) {
       return { allowed: false, reason: "invalid_origin" };
     }
-    if (!allowedOrigins.has(parsedOrigin)) {
+    if (!isOriginAllowed(parsedOrigin, allowedOrigins, env)) {
       return { allowed: false, reason: "untrusted_origin" };
     }
     return { allowed: true };
@@ -108,7 +142,7 @@ export function validateRequestOrigin(
     if (!refererOrigin) {
       return { allowed: false, reason: "invalid_origin" };
     }
-    if (!allowedOrigins.has(refererOrigin)) {
+    if (!isOriginAllowed(refererOrigin, allowedOrigins, env)) {
       return { allowed: false, reason: "untrusted_origin" };
     }
     return { allowed: true };

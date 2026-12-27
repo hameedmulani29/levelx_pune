@@ -23,7 +23,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-4 py-2.5 sm:gap-3 sm:py-3">
+      <div className="mx-auto flex max-w-7xl items-center gap-2.5 px-4 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
         <Link href="/" className="shrink-0 transition duration-150 hover:opacity-90" aria-label={`${APP_NAME} home`}>
           <span className="hidden sm:inline-flex">
             <BrandMark size="md" />
@@ -79,24 +79,33 @@ export function Header() {
           })}
         </nav>
 
-        <button
-          type="button"
-          onClick={() => openPanel("chat")}
-          className="hidden h-11 shrink-0 items-center gap-1.5 rounded-xl border border-lavender-200 bg-lavender-50 px-3 text-[13px] font-bold text-lavender-700 transition duration-150 hover:border-lavender hover:bg-lavender-200/40 md:inline-flex"
+        <Link
+          href="/assistant"
+          aria-current={pathname.startsWith("/assistant") ? "page" : undefined}
+          className={`hidden h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-bold transition duration-[var(--duration-fast)] md:inline-flex ${
+            pathname.startsWith("/assistant")
+              ? "border-lavender bg-lavender-200/50 text-lavender-700"
+              : "border-lavender-200 bg-lavender-50 text-lavender-700 hover:border-lavender hover:bg-lavender-200/40"
+          }`}
           title={`Open ${APP_NAME} AI Assistant`}
         >
           <Icon name="sparkles" className="h-4 w-4 text-lavender-700" />
           <span>AI Assistant</span>
-        </button>
+        </Link>
 
         <NotificationBell />
 
         <Link
           href={userEmail ? "/account" : "/login"}
-          className="hidden h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-ink-secondary transition duration-150 hover:bg-surface-sunk hover:text-ink md:inline-flex"
+          aria-label={userEmail ? "Profile & settings" : "Log in"}
+          className={`hidden h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold transition duration-[var(--duration-fast)] md:inline-flex ${
+            pathname.startsWith("/account")
+              ? "bg-mint text-deep"
+              : "text-ink-secondary hover:bg-surface-sunk hover:text-ink"
+          }`}
         >
           <Icon name="user" className="h-4 w-4 text-ink-muted" />
-          <span>{userEmail ? "Profile" : "Login"}</span>
+          <span>{userEmail ? "Profile" : "Log in"}</span>
         </Link>
 
         <button
@@ -126,7 +135,7 @@ export function Header() {
       {/* Tablet primary navigation strip (bridges 768px–1279px dead zone) */}
       <nav
         aria-label="Tablet primary navigation"
-        className="hidden border-t border-line bg-canvas/70 px-4 py-1.5 md:flex xl:hidden"
+        className="hidden border-t border-line bg-canvas/70 px-4 py-1.5 sm:px-6 md:flex lg:px-8 xl:hidden"
       >
         <div className="mx-auto flex w-full max-w-7xl items-center gap-1 overflow-x-auto">
           {DESKTOP_NAV.map((item) => {
@@ -249,7 +258,7 @@ function SearchBox() {
               setActiveIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
             }
           }}
-          placeholder='Search "milk", "oats", or "₹500 basket"'
+          placeholder="Search"
           className="h-11 w-full rounded-xl border border-line bg-surface-sunk pl-10 pr-10 text-[14px] text-ink placeholder:text-ink-subtle outline-none transition duration-150 focus:border-forest focus:bg-white focus:ring-2 focus:ring-forest/15"
           aria-label="Search products"
           role="combobox"

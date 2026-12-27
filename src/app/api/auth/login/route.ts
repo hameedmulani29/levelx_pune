@@ -6,6 +6,11 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
+// Constant-shape dummy hash (16-byte hex salt : 64-byte hex key) executed when an email
+// does not exist so login latency stays uniform and resists account enumeration.
+const DUMMY_PASSWORD_HASH =
+  "00000000000000000000000000000000:" + "0".repeat(128);
+
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
@@ -21,7 +26,8 @@ export async function POST(req: Request) {
   if (err) return err;
 
   const user = findUserByEmail(body.email);
-  if (!user || !verifyPassword(body.password, user.passwordHash)) {
+  const passwordValid = verifyPassword(body.password, user ? user.passwordHash : DUMMY_PASSWORD_HASH);
+  if (!user || !passwordValid) {
     return fail(401, "Invalid email or password.");
   }
 

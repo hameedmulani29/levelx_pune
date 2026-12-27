@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CartLine, DeliveryLocation, ProductCard } from "@/lib/types";
+import { ToastRegion, type ToastItem } from "./ui-client";
 
 interface CartItem extends CartLine {
   name: string;
@@ -127,12 +128,6 @@ export function useCart() {
   return c;
 }
 
-interface ToastItem {
-  id: number;
-  message: string;
-  tone: "info" | "success" | "error";
-}
-
 interface AppCtx {
   location: DeliveryLocation | null;
   setLocation: (input: { lat: number; lng: number; label: string; addressId?: number | null }) => Promise<{ serviceable: boolean }>;
@@ -190,24 +185,7 @@ export function Providers({
     <AppContext.Provider value={{ location, setLocation, aiEnabled, userEmail, panel, openPanel: setPanel, pendingPrompt, setPendingPrompt, notify }}>
       <CartProvider>
         {children}
-        {toasts.length > 0 && (
-          <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 sm:bottom-6" aria-live="polite">
-            {toasts.map((t) => (
-              <div
-                key={t.id}
-                className={`animate-toast-in rounded-xl px-4 py-2.5 text-sm font-semibold shadow-lg ${
-                  t.tone === "error"
-                    ? "bg-danger text-white"
-                    : t.tone === "success"
-                      ? "bg-brand-700 text-white"
-                      : "bg-secondary text-white"
-                }`}
-              >
-                {t.message}
-              </div>
-            ))}
-          </div>
-        )}
+        <ToastRegion toasts={toasts} />
       </CartProvider>
     </AppContext.Provider>
   );

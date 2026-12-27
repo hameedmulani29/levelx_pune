@@ -10,6 +10,8 @@ export const runtime = "nodejs";
 export async function GET() {
   const user = await currentUser();
   if (!user) return fail(401, "needs_login");
+  const rl = checkRateLimit(`goals-read:${user.id}`, 60, 60_000);
+  if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
   return ok(getUserProfileBundle(user.id));
 }
 

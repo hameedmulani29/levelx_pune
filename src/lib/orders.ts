@@ -197,21 +197,52 @@ export async function getOrder(userId: string, orderId: number) {
     refreshAfterMs = sim.refreshAfterMs;
     minutesLeft = sim.minutesLeft;
     if (STAGES.indexOf(sim.status) > STAGES.indexOf(status)) {
-      const existingStatuses = new Set(events.map((e) => e.status));
-      const newStages = STAGES.slice(STAGES.indexOf(status) + 1, sim.stageIndex + 1).filter(
-        (st) => !existingStatuses.has(st),
-      );
+      const sqlite = getSqlite();
       const placed = new Date(o.placedAt).getTime();
       const simDeliveredAt = new Date(placed + (STAGES.length - 1) * ORDER_SIM_SECONDS * 1000).toISOString();
 
-      for (const st of newStages) {
-        const at = new Date(placed + STAGES.indexOf(st) * ORDER_SIM_SECONDS * 1000).toISOString();
-        db.insert(schema.orderEvents).values({ orderId: o.id, status: st, at, note: null }).run();
-        notifyOrderStatus(userId, o.id, st);
-      }
-      status = sim.status;
-      deliveredAt = status === "delivered" ? simDeliveredAt : null;
-      db.update(schema.orders).set({ status, deliveredAt }).where(eq(schema.orders.id, o.id)).run();
+      // Advance simulated stages atomically inside an IMMEDIATE transaction so concurrent
+      // GET requests cannot insert duplicate order_events rows.
+      const advanceTx = sqlite.transaction(() => {
+        const currentRow = sqlite
+          .prepare(`SELECT status, delivered_at FROM orders WHERE id = ? AND user_id = ?`)
+          .get(o.id, userId) as { status: string; delivered_at: string | null } | undefined;
+        if (!currentRow || currentRow.status === "cancelled") return;
+
+        const currentStatus = currentRow.status as OrderStatus;
+        if (STAGES.indexOf(sim.status) <= STAGES.indexOf(currentStatus)) {
+          status = currentStatus;
+          deliveredAt = currentRow.delivered_at;
+          return;
+        }
+
+        const existingRows = sqlite
+          .prepare(`SELECT status FROM order_events WHERE order_id = ?`)
+          .all(o.id) as { status: string }[];
+        const existingStatuses = new Set(existingRows.map((r) => r.status));
+        const newStages = STAGES.slice(STAGES.indexOf(currentStatus) + 1, sim.stageIndex + 1).filter(
+          (st) => !existingStatuses.has(st),
+        );
+
+        const insertEvent = sqlite.prepare(
+          `INSERT INTO order_events (order_id, status, at, note) VALUES (?, ?, ?, NULL)`,
+        );
+        for (const st of newStages) {
+          const at = new Date(placed + STAGES.indexOf(st) * ORDER_SIM_SECONDS * 1000).toISOString();
+          insertEvent.run(o.id, st, at);
+          notifyOrderStatus(userId, o.id, st);
+        }
+
+        const nextDeliveredAt = sim.status === "delivered" ? simDeliveredAt : null;
+        sqlite
+          .prepare(`UPDATE orders SET status = ?, delivered_at = ? WHERE id = ? AND user_id = ?`)
+          .run(sim.status, nextDeliveredAt, o.id, userId);
+
+        status = sim.status;
+        deliveredAt = nextDeliveredAt;
+      });
+
+      advanceTx.immediate();
       events = db
         .select()
         .from(schema.orderEvents)

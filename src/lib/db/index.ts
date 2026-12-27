@@ -293,7 +293,7 @@ export function applySchema(sqlite: Database.Database) {
     CREATE TABLE IF NOT EXISTS in_app_notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      type TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('restock','orders','budget','system')),
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       meta TEXT NOT NULL DEFAULT '{}',
@@ -358,6 +358,10 @@ export function applySchema(sqlite: Database.Database) {
   addNotifCol("dismissed", "INTEGER NOT NULL DEFAULT 0");
   addNotifCol("expires_at", "TEXT");
 
+  // Rebuild legacy in_app_notifications tables whose CHECK constraint rejects canonical
+  // categories ('orders', 'system') or lacks the canonical CHECK constraint entirely.
+  migrateInAppNotificationsSchema(sqlite);
+
   // Unique partial index guarantees DB-level idempotency for deduplicated notifications.
   sqlite.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS notif_dedupe_uidx
@@ -368,6 +372,108 @@ export function applySchema(sqlite: Database.Database) {
     CREATE INDEX IF NOT EXISTS notif_user_type_idx
       ON in_app_notifications(user_id, type);
   `);
+}
+
+const CANONICAL_NOTIF_CHECK_RE = /CHECK\s*\(\s*type\s+IN\s*\(\s*'restock'\s*,\s*'orders'\s*,\s*'budget'\s*,\s*'system'\s*\)\s*\)/i;
+
+/**
+ * Safe, idempotent SQLite table rebuild for `in_app_notifications`.
+ * - Preserves all IDs, ownership, timestamps, read/dismissed flags, and dedupe keys.
+ * - Maps legacy 'order' -> 'orders' and 'goal' -> 'system' while recording the original
+ *   value in `meta.legacyType` so no semantic information is lost.
+ * - Runs inside an IMMEDIATE transaction with foreign_keys enabled; rolls back automatically
+ *   on any SQL error or foreign-key check failure.
+ */
+export function migrateInAppNotificationsSchema(sqlite: Database.Database): { migrated: boolean } {
+  const tableRow = sqlite
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'in_app_notifications'`)
+    .get() as { sql: string } | undefined;
+
+  if (!tableRow || CANONICAL_NOTIF_CHECK_RE.test(tableRow.sql)) {
+    return { migrated: false };
+  }
+
+  const runMigration = sqlite.transaction(() => {
+    const beforeCount = (
+      sqlite.prepare(`SELECT COUNT(*) as c FROM in_app_notifications`).get() as { c: number }
+    ).c;
+
+    sqlite.exec(`
+      CREATE TABLE in_app_notifications_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK (type IN ('restock','orders','budget','system')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        meta TEXT NOT NULL DEFAULT '{}',
+        action_url TEXT,
+        dedupe_key TEXT,
+        read INTEGER NOT NULL DEFAULT 0,
+        read_at TEXT,
+        dismissed INTEGER NOT NULL DEFAULT 0,
+        expires_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      INSERT INTO in_app_notifications_new
+        (id, user_id, type, title, body, meta, action_url, dedupe_key, read, read_at, dismissed, expires_at, created_at)
+      SELECT
+        id,
+        user_id,
+        CASE
+          WHEN type = 'order' THEN 'orders'
+          WHEN type = 'goal' THEN 'system'
+          WHEN type IN ('restock','orders','budget','system') THEN type
+          ELSE 'system'
+        END,
+        title,
+        body,
+        CASE
+          WHEN type IN ('restock','orders','budget','system') THEN COALESCE(meta, '{}')
+          ELSE json_set(
+            CASE WHEN json_valid(meta) AND json_type(meta) = 'object' THEN meta ELSE '{}' END,
+            '$.legacyType',
+            type
+          )
+        END,
+        action_url,
+        dedupe_key,
+        read,
+        read_at,
+        dismissed,
+        expires_at,
+        created_at
+      FROM in_app_notifications;
+    `);
+
+    const afterCount = (
+      sqlite.prepare(`SELECT COUNT(*) as c FROM in_app_notifications_new`).get() as { c: number }
+    ).c;
+    if (afterCount !== beforeCount) {
+      throw new Error(`in_app_notifications migration row count mismatch: before=${beforeCount}, after=${afterCount}`);
+    }
+
+    sqlite.exec(`
+      DROP TABLE in_app_notifications;
+      ALTER TABLE in_app_notifications_new RENAME TO in_app_notifications;
+      CREATE INDEX IF NOT EXISTS notif_user_idx ON in_app_notifications(user_id, read);
+      CREATE UNIQUE INDEX IF NOT EXISTS notif_dedupe_uidx
+        ON in_app_notifications(dedupe_key)
+        WHERE dedupe_key IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS notif_user_created_idx
+        ON in_app_notifications(user_id, dismissed, created_at DESC);
+      CREATE INDEX IF NOT EXISTS notif_user_type_idx
+        ON in_app_notifications(user_id, type);
+    `);
+
+    const fkErrors = sqlite.pragma(`foreign_key_check(in_app_notifications)`) as unknown[];
+    if (fkErrors.length > 0) {
+      throw new Error(`in_app_notifications foreign key check failed after migration: ${JSON.stringify(fkErrors)}`);
+    }
+  });
+
+  runMigration.immediate();
+  return { migrated: true };
 }
 
 export function getSqlite(): Database.Database {

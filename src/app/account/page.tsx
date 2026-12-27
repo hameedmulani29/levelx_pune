@@ -2,10 +2,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useApp } from "@/components/providers";
 import { Icon, type IconName } from "@/components/icons";
-import { Badge, Button, EmptyState, Field, Input, Skeleton } from "@/components/ui";
-import { ConfirmDialog } from "@/components/ui-client";
+import { useApp } from "@/components/providers";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  SectionCard,
+  Select,
+  Skeleton,
+} from "@/components/ui";
+import { ConfirmDialog, Toggle } from "@/components/ui-client";
 import { COMMON_TIMEZONES } from "@/lib/timezone";
 
 interface NotifPrefs {
@@ -30,6 +40,16 @@ interface Address {
   line1: string;
   area: string;
 }
+
+const QUICK_LINKS: { href: string; icon: IconName; title: string; sub: string; ai?: boolean }[] = [
+  { href: "/onboarding", icon: "target", title: "Goals & preferences", sub: "Goals, diet & exclusions" },
+  { href: "/assistant", icon: "sparkles", title: "AI Assistant", sub: "Chat & history", ai: true },
+  { href: "/budget", icon: "wallet", title: "My Budget", sub: "Limits & category spend" },
+  { href: "/restock", icon: "refresh", title: "Restock reminders", sub: "Cycles & snoozes" },
+  { href: "/orders", icon: "package", title: "My Orders", sub: "History & tracking" },
+  { href: "/account/hidden-products", icon: "eye-off", title: "Hidden products", sub: "Recommendation feedback" },
+  { href: "/checkout", icon: "shopping-bag", title: "Checkout", sub: "Review current cart" },
+];
 
 export default function AccountPage() {
   const { userEmail, notify } = useApp();
@@ -165,24 +185,22 @@ export default function AccountPage() {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    notify("Signed out");
-    router.replace("/welcome");
-    router.refresh();
+    // Full navigation guarantees the cleared session is reflected everywhere.
+    window.location.replace("/welcome");
   }
 
   const displayName = profile?.name || userEmail.split("@")[0];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-page-title text-deep">Profile &amp; Settings</h1>
-          <p className="text-supporting mt-0.5">Manage your personal goals, preferences, addresses, and account security.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
+      <PageHeader
+        eyebrow={<Badge tone="brand">Account</Badge>}
+        title="Profile & Settings"
+        description="Manage your personal details, preferences, addresses, and account security."
+      />
 
       {/* Profile Overview */}
-      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+      <section className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-forest text-xl font-extrabold text-lime" aria-hidden>
@@ -241,49 +259,44 @@ export default function AccountPage() {
       </section>
 
       {/* Quick navigation cards */}
-      <nav className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Account sections">
-        {([
-          { href: "/onboarding", icon: "target", title: "Goals & preferences", sub: "Goals, diet & exclusions" },
-          { href: "/assistant", icon: "sparkles", title: "AI Assistant", sub: "Chat & history", ai: true },
-          { href: "/budget", icon: "wallet", title: "My Budget", sub: "Limits & category spend" },
-          { href: "/restock", icon: "refresh", title: "Restock Reminders", sub: "Cycles & snoozes" },
-          { href: "/orders", icon: "package", title: "My Orders", sub: "History & live tracking" },
-          { href: "/account/hidden-products", icon: "eye-off", title: "Hidden products", sub: "Manage recommendation feedback" },
-          { href: "/checkout", icon: "shopping-bag", title: "Checkout", sub: "Review current cart" },
-        ] as { href: string; icon: IconName; title: string; sub: string; ai?: boolean }[]).map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`flex items-center gap-3 rounded-2xl border p-4 shadow-[var(--shadow-card)] transition duration-150 ${
-              item.ai
-                ? "border-lavender-200 bg-lavender-50 hover:border-lavender"
-                : "border-line bg-surface hover:border-forest/40"
-            }`}
-          >
-            <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                item.ai ? "bg-lavender-50 text-lavender-700" : "bg-mint text-forest"
+      <nav aria-label="Account sections">
+        <h2 className="text-section-title mb-3 text-deep">Your Zuno</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {QUICK_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`group flex items-center gap-3 rounded-2xl border p-4 shadow-[var(--shadow-card)] transition duration-150 hover:-translate-y-0.5 ${
+                item.ai
+                  ? "border-lavender-200 bg-lavender-50 hover:border-lavender"
+                  : "border-line bg-surface hover:border-forest/35"
               }`}
-              aria-hidden
             >
-              <Icon name={item.icon} className="h-4.5 w-4.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[14px] font-bold text-ink">{item.title}</p>
-              <p className="truncate text-[12px] text-ink-muted">{item.sub}</p>
-            </div>
-          </Link>
-        ))}
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  item.ai ? "bg-white text-lavender-700" : "bg-mint text-forest"
+                }`}
+                aria-hidden
+              >
+                <Icon name={item.icon} className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-bold text-ink">{item.title}</p>
+                <p className="truncate text-[12px] text-ink-muted">{item.sub}</p>
+              </div>
+              <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink-subtle transition group-hover:text-forest" />
+            </Link>
+          ))}
+        </div>
       </nav>
 
       {/* Saved Addresses */}
-      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-card-title text-deep">Saved addresses</h2>
-          <Badge tone="neutral">{addresses.length}</Badge>
-        </div>
+      <SectionCard
+        title="Saved addresses"
+        action={<Badge tone="neutral">{addresses.length}</Badge>}
+      >
         {loading ? (
-          <div className="space-y-2">
+          <div className="space-y-2" role="status" aria-label="Loading addresses">
             <Skeleton className="h-12 rounded-xl" />
             <Skeleton className="h-12 rounded-xl" />
           </div>
@@ -295,35 +308,44 @@ export default function AccountPage() {
           <ul className="divide-y divide-line">
             {addresses.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
-                <span className="min-w-0">
-                  <b className="text-ink">{a.label}</b>
-                  <span className="ml-1.5 text-ink-muted">
-                    {a.line1}
-                    {a.area ? `, ${a.area}` : ""}
+                <span className="flex min-w-0 items-start gap-2.5">
+                  <Icon name="map-pin" className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                  <span className="min-w-0">
+                    <b className="text-ink">{a.label}</b>
+                    <span className="ml-1.5 text-ink-muted">
+                      {a.line1}
+                      {a.area ? `, ${a.area}` : ""}
+                    </span>
                   </span>
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setDeleteTargetAddr(a)}
-                  className="min-h-8 shrink-0 rounded-lg px-2 text-[12px] font-bold text-danger hover:bg-danger-50"
+                  className="h-9 shrink-0 px-2.5 text-[12px] text-danger hover:bg-danger-50 hover:text-danger"
                 >
                   Delete
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </SectionCard>
 
       {/* Notification Preferences & Timezone */}
-      <section id="notifications" className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section id="notifications" className="rounded-panel border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-card-title text-deep">Notification preferences</h2>
-            <p className="text-[12px] text-ink-muted">Choose which in-app updates you want to receive. Historical notifications stay intact.</p>
+            <h2 className="text-section-title text-deep">Notification preferences</h2>
+            <p className="text-supporting mt-0.5">
+              Choose which in-app updates you want to receive. Historical notifications stay intact.
+            </p>
           </div>
-          <Link href="/notifications" className="text-[12px] font-bold text-forest hover:underline">
-            Open center ›
+          <Link
+            href="/notifications"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-bold text-forest transition hover:bg-mint"
+          >
+            Open center <Icon name="chevron-right" className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -337,31 +359,35 @@ export default function AccountPage() {
                 { key: "systemEnabled", label: "System updates", sub: "Important app-level information" },
               ] as const
             ).map((item) => (
-              <label key={item.key} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-canvas px-4 py-3 cursor-pointer">
+              <div
+                key={item.key}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-canvas px-4 py-3"
+              >
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-ink">{item.label}</p>
                   <p className="text-[11px] text-ink-muted">{item.sub}</p>
                 </div>
-                <input
-                  type="checkbox"
+                <Toggle
                   checked={notifPrefs[item.key]}
                   disabled={savingNotifPrefs}
-                  onChange={(e) => updateNotifPref({ [item.key]: e.target.checked })}
-                  className="h-4 w-4 accent-forest"
+                  onChange={(next) => updateNotifPref({ [item.key]: next })}
+                  label={item.label}
                 />
-              </label>
+              </div>
             ))}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4">
               <div>
-                <p className="text-[13px] font-bold text-ink">Timezone for periods &amp; alerts</p>
-                <p className="text-[11px] text-ink-muted">Controls daily, weekly, and monthly budget &amp; restock boundaries.</p>
+                <p className="text-label text-ink">Timezone for periods &amp; alerts</p>
+                <p className="mt-0.5 text-[12px] text-ink-muted">
+                  Controls daily, weekly, and monthly budget &amp; restock boundaries.
+                </p>
               </div>
-              <select
+              <Select
                 value={notifPrefs.timezone}
                 disabled={savingNotifPrefs}
                 onChange={(e) => updateNotifPref({ timezone: e.target.value })}
-                className="h-9 rounded-xl border border-line bg-white px-3 text-[12px] font-bold text-ink outline-none focus:border-forest"
+                className="w-auto min-w-52 text-[13px] font-bold"
                 aria-label="User timezone"
               >
                 {COMMON_TIMEZONES.map((tz) => (
@@ -369,7 +395,7 @@ export default function AccountPage() {
                     {tz.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
         ) : (
@@ -378,21 +404,26 @@ export default function AccountPage() {
       </section>
 
       {/* Privacy & Security */}
-      <section className="rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] space-y-3">
-        <h2 className="text-card-title text-deep">Privacy &amp; Security</h2>
+      <SectionCard title="Privacy & security">
         <p className="text-[13px] leading-5 text-ink-muted">
-          Passwords are stored with salted scrypt hashing and sessions use HttpOnly cookies in SQLite. Dietary &amp; allergy exclusions are optional and never inferred.
+          Passwords are stored with salted scrypt hashing and sessions use HttpOnly cookies in SQLite. Dietary &amp;
+          allergy exclusions are optional and never inferred.
         </p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div>
             <p className="text-[14px] font-bold text-danger">Delete account</p>
             <p className="text-[12px] text-ink-muted">Permanently removes your account, goals, budgets, orders, and chat history.</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setDeleteAccountOpen(true)} className="border-danger-200 text-danger hover:bg-danger-50">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDeleteAccountOpen(true)}
+            className="border-danger-200 text-danger hover:bg-danger-50"
+          >
             Delete account
           </Button>
         </div>
-      </section>
+      </SectionCard>
 
       <ConfirmDialog
         open={Boolean(deleteTargetAddr)}

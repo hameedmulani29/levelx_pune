@@ -2,10 +2,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ChatBox, DEFAULT_SUGGESTIONS, type ChatResponse, type Turn } from "@/components/chat";
-import { useApp, useCart } from "@/components/providers";
 import { Icon } from "@/components/icons";
+import { useApp, useCart } from "@/components/providers";
 import { Sheet } from "@/components/sheet";
-import { Badge, Button, EmptyState, Input, Notice } from "@/components/ui";
+import { Badge, Button, EmptyState, Input, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui-client";
 import type { CartLine } from "@/lib/types";
 
 interface ConversationItem {
@@ -31,6 +32,7 @@ export default function AssistantPage() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadLatest = useCallback(async () => {
     setError(null);
@@ -105,19 +107,28 @@ export default function AssistantPage() {
     setRenamingId(null);
   }
 
-  async function confirmDelete(id: string) {
-    const res = await fetch(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) {
-      setConversations((prev) => prev.filter((c) => c.id !== id));
-      if (activeId === id) {
-        setActiveId(null);
-        setHistory([]);
+  async function confirmDelete() {
+    const id = confirmDeleteId;
+    if (!id) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/ai/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.ok) {
+        setConversations((prev) => prev.filter((c) => c.id !== id));
+        if (activeId === id) {
+          setActiveId(null);
+          setHistory([]);
+        }
+        notify("Conversation deleted", "success");
+      } else {
+        notify("Could not delete conversation", "error");
       }
-      notify("Conversation deleted", "success");
-    } else {
-      notify("Could not delete conversation", "error");
+    } catch {
+      notify("Network error while deleting conversation", "error");
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteId(null);
     }
-    setConfirmDeleteId(null);
   }
 
   async function send(turns: { role: "user" | "assistant"; content: string }[]): Promise<ChatResponse> {
@@ -213,8 +224,8 @@ export default function AssistantPage() {
 
   const sidebarContent = (
     <div className="flex h-full flex-col gap-3 p-3">
-      <Button size="sm" variant="ai" onClick={startNewConversation} className="w-full justify-center">
-        <Icon name="sparkles" className="h-3.5 w-3.5" />
+      <Button size="sm" variant="ai-solid" onClick={startNewConversation} className="w-full justify-center">
+        <Icon name="plus" className="h-3.5 w-3.5" />
         New conversation
       </Button>
       <div className="flex-1 space-y-1.5 overflow-y-auto">
@@ -228,7 +239,7 @@ export default function AssistantPage() {
             return (
               <div
                 key={c.id}
-                className={`rounded-xl border p-2.5 transition ${
+                className={`rounded-xl border p-2.5 transition duration-[var(--duration-fast)] ${
                   isActive ? "border-lavender bg-lavender-50" : "border-line bg-white hover:border-lavender/50"
                 }`}
               >
@@ -243,7 +254,7 @@ export default function AssistantPage() {
                     <Input
                       value={renameDraft}
                       onChange={(e) => setRenameDraft(e.target.value)}
-                      className="h-8 text-[12px]"
+                      className="h-8 px-2 text-[12px]"
                       autoFocus
                       aria-label="Rename conversation"
                     />
@@ -252,11 +263,7 @@ export default function AssistantPage() {
                     </Button>
                   </form>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => selectConversation(c.id)}
-                    className="w-full text-left"
-                  >
+                  <button type="button" onClick={() => selectConversation(c.id)} className="w-full text-left">
                     <p className="truncate text-[13px] font-bold text-ink">{c.title}</p>
                     <p className="mt-0.5 text-[11px] text-ink-muted">
                       {c.messageCount} msg{c.messageCount === 1 ? "" : "s"} ·{" "}
@@ -265,48 +272,26 @@ export default function AssistantPage() {
                   </button>
                 )}
 
-                {confirmDeleteId === c.id ? (
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
-                    <span className="font-semibold text-danger">Delete chat?</span>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-sunk"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => confirmDelete(c.id)}
-                        className="rounded bg-danger px-2 py-0.5 font-bold text-white"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                {renamingId !== c.id && (
+                  <div className="mt-1.5 flex gap-1 text-[11px] font-semibold text-ink-muted">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingId(c.id);
+                        setRenameDraft(c.title);
+                      }}
+                      className="rounded-md px-1.5 py-0.5 transition hover:bg-surface-sunk hover:text-ink"
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(c.id)}
+                      className="rounded-md px-1.5 py-0.5 transition hover:bg-danger-50 hover:text-danger"
+                    >
+                      Delete
+                    </button>
                   </div>
-                ) : (
-                  renamingId !== c.id && (
-                    <div className="mt-1.5 flex gap-2 text-[11px] font-semibold text-ink-muted">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRenamingId(c.id);
-                          setRenameDraft(c.title);
-                        }}
-                        className="hover:text-ink"
-                      >
-                        Rename
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(c.id)}
-                        className="hover:text-danger"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )
                 )}
               </div>
             );
@@ -317,30 +302,40 @@ export default function AssistantPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Badge tone="ai" className="mb-2">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow={
+          <Badge tone="ai">
+            <Icon name="sparkles" className="h-3 w-3" />
             {aiEnabled ? "AI-powered · Persistent context" : "Deterministic fallback · Persistent context"}
           </Badge>
-          <h1 className="text-page-title text-deep">Zuno AI Assistant</h1>
-          <p className="text-supporting mt-0.5">
-            Resumes past conversations with live-revalidated product cards and tool metadata.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="md:hidden">
-          History ({conversations.length})
-        </Button>
-      </div>
+        }
+        title="Zuno AI Assistant"
+        description="A shopping workspace that resumes past conversations with live-revalidated product cards and tool metadata."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="md:hidden">
+            History ({conversations.length})
+          </Button>
+        }
+      />
 
-      {error && <Notice tone="danger">{error}</Notice>}
+      {error && (
+        <Notice tone="danger" className="text-[13px]">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>{error}</span>
+            <button type="button" onClick={loadLatest} className="font-bold underline">
+              Retry
+            </button>
+          </span>
+        </Notice>
+      )}
 
-      <div className="grid gap-4 md:grid-cols-[260px_1fr]">
-        <aside className="hidden h-[70vh] min-h-[480px] overflow-hidden rounded-3xl border border-line bg-surface shadow-[var(--shadow-card)] md:block">
+      <div className="grid gap-4 md:grid-cols-[272px_1fr]">
+        <aside className="hidden h-[70vh] min-h-[480px] overflow-hidden rounded-panel border border-line bg-surface shadow-[var(--shadow-card)] md:block">
           {sidebarContent}
         </aside>
 
-        <section className="h-[70vh] min-h-[480px] overflow-hidden rounded-3xl border border-lavender-200 bg-white shadow-[var(--shadow-card)]">
+        <section className="h-[70vh] min-h-[480px] overflow-hidden rounded-panel border border-lavender-200 bg-white shadow-[var(--shadow-card)]">
           {loaded ? (
             <ChatBox
               conversationKey={activeId ?? "new"}
@@ -351,8 +346,10 @@ export default function AssistantPage() {
               send={send}
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-[14px] text-ink-muted">
-              Loading your conversations…
+            <div className="space-y-3 p-4" role="status" aria-label="Loading conversations">
+              <Skeleton className="h-16 w-2/3 rounded-2xl" />
+              <Skeleton className="ml-auto h-12 w-1/2 rounded-2xl" />
+              <Skeleton className="h-24 w-3/4 rounded-2xl" />
             </div>
           )}
         </section>
@@ -366,6 +363,17 @@ export default function AssistantPage() {
       >
         {sidebarContent}
       </Sheet>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={confirmDelete}
+        title="Delete conversation?"
+        description="This permanently removes the saved conversation and its messages. Your current basket is not affected."
+        confirmLabel="Delete conversation"
+        destructive
+        loading={deleting}
+      />
     </div>
   );
 }

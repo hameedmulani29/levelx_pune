@@ -9,9 +9,14 @@
  *   resolver (`resolveProductEmoji`) instead of generic mismatched subcategory emojis.
  */
 
-/** Verified local product photography (`product name lowercase` -> `/products/<file>.webp`). */
+/** Verified local product photography (`product name lowercase` -> `/products/<file>.jpg`). */
 export const VERIFIED_PRODUCT_IMAGES: Record<string, string> = {
-  // Intentionally empty (0/191) until licensed real photos for the demo catalog are supplied.
+  "toned milk": "/products/toned-milk.jpg",
+  "greek yogurt plain": "/products/greek-yogurt-plain.jpg",
+  "fresh paneer": "/products/fresh-paneer.jpg",
+  "farm eggs": "/products/farm-eggs.jpg",
+  "multigrain bread": "/products/multigrain-bread.jpg",
+  tomato: "/products/tomato.jpg",
 };
 
 const PRODUCT_ICON_RULES: [RegExp, string][] = [
